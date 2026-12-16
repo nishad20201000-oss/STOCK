@@ -92,16 +92,16 @@ const save=()=>DB.set(S).catch(()=>toast("Could not save on this device"));
 /* ================= FIREBASE SYNC ================= */
 // 1) Firebase Console > Project settings > Your apps > Web app > copy the config here
 const FIREBASE_CONFIG={
- apiKey:"YOUR_API_KEY",
- authDomain:"YOUR_PROJECT_ID.firebaseapp.com",
- projectId:"YOUR_PROJECT_ID",
- storageBucket:"YOUR_PROJECT_ID.appspot.com",
- messagingSenderId:"YOUR_SENDER_ID",
- appId:"YOUR_APP_ID"
+ apiKey:"AIzaSyBsuK9qTUe5S7Wi-a5gPO9wmmSqvgKpKjE",
+ authDomain:"stock-d2fec.firebaseapp.com",
+ projectId:"stock-d2fec",
+ storageBucket:"stock-d2fec.firebasestorage.app",
+ messagingSenderId:"162073267577",
+ appId:"1:162073267577:web:b4aad0867218b50ec9f3a8"
 };
 const CONFIGURED=!/^YOUR_/.test(FIREBASE_CONFIG.apiKey);
 const r3=x=>Math.round((+x||0)*1000)/1000;
-let C=null,U=null,AR=false,unsubs=[],migrating=false;
+let C=null,U=null,AR=false,unsubs=[],migrating=false,localChecked=false;
 const live=()=>!!(C&&U);
 const fail=e=>{console.error(e);toast("Could not sync. Check your internet connection.")};
 const ref=(...p)=>C.F.doc(C.db,"users",U.uid,...p);
@@ -126,7 +126,7 @@ function startSync(){
  const F=C.F;
  unsubs=[
   F.onSnapshot(ref("meta","main"),s=>{
-   if(s.exists()){const d=s.data();S.cats=d.cats&&d.cats.length?d.cats:["General"];S.lb=d.lb||0;refresh()}
+   if(s.exists()){const d=s.data();S.cats=d.cats&&d.cats.length?d.cats:["General"];S.lb=d.lb||0;refresh();if(!s.metadata.fromCache)checkLocal()}
    else if(!s.metadata.fromCache)migrate()
   },fail),
   F.onSnapshot(col("items"),s=>{S.items=s.docs.map(d=>d.data()).sort((a,b)=>a.id-b.id);refresh()},fail),
@@ -143,6 +143,21 @@ async function restoreAll(j,fresh){
  j.items.forEach(i=>ops.push(b=>b.set(ref("items",String(i.id)),i)));
  (j.log||[]).slice(-50).forEach((l,k)=>{const{_id,...r}=l;ops.push(b=>b.set(ref("log",r.t+"-r"+k),r))});
  for(let k=0;k<ops.length;k+=15){const b=F.writeBatch(db);ops.slice(k,k+15).forEach(o=>o(b));await b.commit()}
+}
+async function checkLocal(){
+ if(localChecked)return;localChecked=true;
+ let L=null;try{L=await DB.get()}catch(e){}
+ if(!(L&&Array.isArray(L.items)&&(L.items.length||(L.cats||[]).length>1)))return;
+ ask(`This device has ${L.items.length} material(s) saved only on this device. Add them to the cloud so all devices see them?`,async()=>{
+  try{
+   const have=new Set(S.items.map(i=>String(i.id)));
+   const m={cats:[...new Set([...S.cats,...(L.cats||[])])],items:[...S.items,...L.items.filter(i=>!have.has(String(i.id)))],log:[...S.log,...(L.log||[])].sort((a,b)=>a.t-b.t),lb:Math.max(S.lb||0,L.lb||0)};
+   toast("Uploading…");
+   await restoreAll(m);
+   DB.set({cats:["General"],items:[],log:[],lb:0}).catch(()=>{});
+   toast("Done. This device's data is now in the cloud ☁️")
+  }catch(e){fail(e)}
+ })
 }
 async function migrate(){
  if(migrating)return;migrating=true;
@@ -260,7 +275,7 @@ if(x.dataset.p){D[x.dataset.p]=await img(f);$("#p_"+x.dataset.p).innerHTML=pic(D
 else if(x.id=="rs"){try{const j=JSON.parse(await f.text());if(!Array.isArray(j.items)||!Array.isArray(j.cats))throw 0;ask("Replace all current data with this backup?",()=>applyRestore(j))}catch(_){toast("This is not a valid backup file")}x.value=""}});
 (async()=>{
  if(await initCloud()){
-  C.AU.onAuthStateChanged(C.auth,u=>{unsubs.forEach(f=>f());unsubs=[];U=u;AR=true;S={cats:["General"],items:[],log:[],lb:0};if(u)startSync();render()});
+  C.AU.onAuthStateChanged(C.auth,u=>{unsubs.forEach(f=>f());unsubs=[];U=u;AR=true;localChecked=false;S={cats:["General"],items:[],log:[],lb:0};if(u)startSync();render()});
   render();return
  }
  try{const s=await DB.get();if(s&&s.items)S=s}catch(e){}
