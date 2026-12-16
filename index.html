@@ -1,69 +1,83 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Stock Keeper</title>
+<title>General Stock</title>
 <meta name="claude:search" content="A colorful stock keeping app for phones. Add materials with photos, categories, units, minimum levels and storage locations, record stock in and stock out, and see low stock and out of stock alerts on a dashboard. Data syncs live across devices with Firebase and can also be backed up as a file. Similar to an inventory tracker.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#f3f0ff;--card:#fff;--tx:#1d1a3b;--mu:#6c6892;--pr:#6c4cf1;--gr:#12b76a;--am:#f79009;--rd:#f04438;--bl:#2e90fa;--bd:#e3dff7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14112b;--card:#211c42;--tx:#f1eeff;--mu:#aaa6d2;--bd:#352f60;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#14112b;--card:#211c42;--tx:#f1eeff;--mu:#aaa6d2;--bd:#352f60;color-scheme:dark}
-*{box-sizing:border-box}
+:root{--bg:#f4f1ff;--card:#fff;--tx:#1d1a3b;--mu:#6c6892;--pr:#6c4cf1;--gr:#12b76a;--am:#f79009;--rd:#f04438;--bl:#2e90fa;--bd:#e6e1fa;--sh:0 4px 14px rgba(76,52,170,.10);--okb:#e3f9ee;--okt:#0b6b3f;--wb:#fff1e0;--wt:#9a4a00;--ob:#fee4e2;--ot:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14112b;--card:#211c42;--tx:#f1eeff;--mu:#aaa6d2;--bd:#352f60;--sh:0 4px 14px rgba(0,0,0,.35);--okb:#0f3a28;--okt:#6ce9a6;--wb:#3a2a10;--wt:#fdb022;--ob:#451a17;--ot:#fda29b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14112b;--card:#211c42;--tx:#f1eeff;--mu:#aaa6d2;--bd:#352f60;--sh:0 4px 14px rgba(0,0,0,.35);--okb:#0f3a28;--okt:#6ce9a6;--wb:#3a2a10;--wt:#fdb022;--ob:#451a17;--ot:#fda29b;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:150px}
-header{background:linear-gradient(120deg,#6c4cf1,#d946ef 60%,#f97316);color:#fff;padding:18px 18px 22px;border-radius:0 0 26px 26px}
-h1{margin:0;font-size:24px}header p{margin:2px 0 0;opacity:.9;font-size:14px}
-main{padding:14px;max-width:640px;margin:0 auto}
-h3{margin:0 0 8px}h4{margin:18px 0 8px;font-size:16px}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:160px}
+header{position:relative;overflow:hidden;background:linear-gradient(125deg,#6c4cf1,#d946ef 62%,#f97316);color:#fff;padding:22px 18px 28px;border-radius:0 0 30px 30px;box-shadow:0 10px 28px rgba(108,76,241,.28)}
+header::before,header::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.14)}
+header::before{width:150px;height:150px;right:-40px;top:-60px}
+header::after{width:90px;height:90px;right:70px;bottom:-50px}
+h1{position:relative;margin:0;font-size:28px;letter-spacing:-.3px}
+header p{position:relative;margin:4px 0 0;opacity:.92;font-size:14px}
+main{padding:16px 14px;max-width:640px;margin:0 auto}
+h3{margin:0 0 8px;font-size:20px}
+h4{margin:22px 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+h4::before{content:"";width:5px;height:16px;border-radius:3px;background:linear-gradient(var(--pr),#d946ef)}
 .mu{color:var(--mu);margin:4px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.t{border-radius:18px;padding:14px;color:#fff;font-size:30px;font-weight:700}
-.t small{display:block;font-size:13px;font-weight:500;opacity:.92}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.t{position:relative;overflow:hidden;border-radius:20px;padding:16px 14px;color:#fff;font-size:34px;font-weight:800;line-height:1.1;box-shadow:var(--sh)}
+.t::after{content:"";position:absolute;right:-18px;top:-18px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.18)}
+.t::before{position:absolute;right:12px;top:10px;font-size:22px;z-index:1}
+.t1::before{content:"📦"}.t2::before{content:"🏷️"}.t3::before{content:"⏳"}.t4::before{content:"🚫"}
+.t small{display:block;margin-top:6px;font-size:13px;font-weight:600;opacity:.95}
 .t1{background:linear-gradient(135deg,#6c4cf1,#8b6bff)}.t2{background:linear-gradient(135deg,#2e90fa,#38bdf8)}.t3{background:linear-gradient(135deg,#f79009,#fbbf24)}.t4{background:linear-gradient(135deg,#f04438,#fb7185)}
-.warn,.ok{border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:600}
-.warn{background:#fff1e0;color:#9a4a00}.ok{background:#e3f9ee;color:#0b6b3f}
-.it{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:10px;margin-bottom:10px}
-.ph{width:58px;height:58px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:26px;overflow:hidden;flex:none}
-.ph img,.pic img{width:100%;height:100%;object-fit:cover}
-.nf{flex:1;min-width:0}.nf b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nf small{display:block;color:var(--mu)}
-.bd{display:inline-block;margin-top:3px;padding:2px 9px;border-radius:20px;font-size:13px;font-weight:600}
-.bd.ok{background:#e3f9ee;color:#0b6b3f;margin:3px 0 0;padding:2px 9px;font-weight:600}.bd.low{background:#fff1e0;color:#9a4a00}.bd.out{background:#fee4e2;color:#b42318}
-.ab{display:flex;flex-direction:column;gap:6px}
-.bi,.bo{width:42px;height:36px;border:0;border-radius:10px;color:#fff;font-size:20px;font-weight:700}
-.bi{background:var(--gr)}.bo{background:var(--rd)}
-.lg{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:9px 12px;margin-bottom:7px}
+.warn,.ok{border-radius:16px;padding:12px 14px;margin-top:14px;font-weight:600}
+.warn{background:var(--wb);color:var(--wt)}.ok{background:var(--okb);color:var(--okt)}
+.it{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--bd);border-left:5px solid var(--gr);border-radius:18px;padding:10px;margin-bottom:10px;box-shadow:var(--sh)}
+.it.s-low{border-left-color:var(--am)}.it.s-out{border-left-color:var(--rd)}
+.ph{width:64px;height:64px;border-radius:14px;background:var(--bg);border:1px solid var(--bd);display:grid;place-items:center;font-size:28px;overflow:hidden;flex:none;padding:3px}
+.ph img,.pic img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+.nf{flex:1;min-width:0}.nf b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nf small{display:block;color:var(--mu)}
+.bd{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:20px;font-size:13px;font-weight:600}
+.bd.ok{background:var(--okb);color:var(--okt);margin:4px 0 0;padding:2px 10px;font-weight:600}.bd.low{background:var(--wb);color:var(--wt)}.bd.out{background:var(--ob);color:var(--ot)}
+.ab{display:flex;flex-direction:column;gap:7px}
+.bi,.bo{width:44px;height:38px;border:0;border-radius:12px;color:#fff;font-size:22px;font-weight:700;box-shadow:0 3px 8px rgba(0,0,0,.18);transition:transform .1s}
+.bi{background:linear-gradient(135deg,#12b76a,#34d399)}.bo{background:linear-gradient(135deg,#f04438,#fb7185)}
+.bi:active,.bo:active,.bt:active{transform:scale(.94)}
+.lg{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--sh)}
 .lg small{margin-left:auto;color:var(--mu)}
-.sr{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);font:inherit;margin-bottom:8px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
-.ch{flex:none;padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--bd)}
-.ch.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+.sr{width:100%;padding:12px 13px;border:1.5px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);font:inherit;margin-bottom:8px}
+.sr:focus{outline:0;border-color:var(--pr);box-shadow:0 0 0 3px rgba(108,76,241,.18)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}
+.ch{flex:none;padding:7px 16px;border-radius:20px;background:var(--card);border:1px solid var(--bd);font-size:14px;font-weight:600;box-shadow:var(--sh)}
+.ch.on{background:linear-gradient(135deg,#6c4cf1,#d946ef);color:#fff;border-color:transparent}
 .row{display:flex;gap:8px;align-items:flex-end}.row>*{flex:1}
-.bt{display:block;text-align:center;border:0;border-radius:12px;padding:11px 14px;background:var(--pr);color:#fff;font:inherit;font-weight:600;margin:4px 0}
-.bt.g{background:var(--bd);color:var(--tx)}.bt.rd{background:var(--rd)}.w{width:100%}
-.bk{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
-nav button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-size:13px;padding:6px;border-radius:12px;position:relative}
-nav button.on{color:var(--pr);font-weight:700;background:var(--bg)}
-nav i{position:absolute;top:0;right:22%;background:var(--rd);color:#fff;border-radius:10px;font-style:normal;font-size:11px;padding:0 6px}
+.bt{display:block;text-align:center;border:0;border-radius:14px;padding:12px 14px;background:linear-gradient(135deg,#6c4cf1,#8b6bff);color:#fff;font:inherit;font-weight:700;margin:4px 0;box-shadow:0 4px 12px rgba(108,76,241,.28);transition:transform .1s}
+.bt.g{background:var(--bd);color:var(--tx);box-shadow:none}.bt.rd{background:linear-gradient(135deg,#f04438,#fb7185);box-shadow:0 4px 12px rgba(240,68,56,.28)}.w{width:100%}
+.bk{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;box-shadow:var(--sh)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;background:var(--card);border-top:1px solid var(--bd);border-radius:22px 22px 0 0;box-shadow:0 -6px 20px rgba(76,52,170,.12);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-size:12px;font-weight:600;line-height:1.25;padding:6px 2px;border-radius:14px;position:relative}
+nav button.on{color:#fff;background:linear-gradient(135deg,#6c4cf1,#d946ef);box-shadow:0 4px 12px rgba(108,76,241,.35)}
+nav i{position:absolute;top:0;right:16%;background:var(--rd);color:#fff;border-radius:10px;font-style:normal;font-size:11px;padding:0 6px}
 nav i:empty{display:none}
-#fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(135deg,#6c4cf1,#d946ef);color:#fff;font-size:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(108,76,241,.45)}
-.md{position:fixed;inset:0;background:rgba(10,8,30,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+#fab{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;border:0;background:linear-gradient(135deg,#6c4cf1,#d946ef);color:#fff;font-size:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(108,76,241,.5),0 0 0 5px rgba(217,70,239,.18)}
+#fab:active{transform:scale(.93)}
+.md{position:fixed;inset:0;background:rgba(10,8,30,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .md[hidden]{display:none}
-.mb{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom,0px))}
-label{display:block;font-size:14px;color:var(--mu);margin:8px 0 4px}
+.mb{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:26px 26px 0 0;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+.mb::before{content:"";display:block;width:42px;height:5px;border-radius:5px;background:var(--bd);margin:0 auto 14px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mu);margin:8px 0 4px}
 label.bt{color:#fff;margin:4px 0}label.bt.g{color:var(--tx)}
-.pic{height:110px;border-radius:14px;background:var(--card);border:1px dashed var(--bd);display:grid;place-items:center;overflow:hidden;color:var(--mu);margin-bottom:6px}
+.pic{height:130px;border-radius:16px;background:var(--card);border:1.5px dashed var(--bd);display:grid;place-items:center;overflow:hidden;color:var(--mu);margin-bottom:6px;padding:4px}
 .er{color:var(--rd);margin:6px 0;min-height:1em}
-#ts{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d1a3b;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90%;text-align:center}
+#ts{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d1a3b;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90%;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 #ts.on{opacity:1}
 #cm{position:fixed;inset:0;background:#000;z-index:40;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 #cm[hidden]{display:none}
 #cv{flex:1;min-height:0;width:100%;object-fit:cover}
 #cm .row{padding:12px 12px calc(16px + env(safe-area-inset-bottom,0px))}
 </style></head><body>
-<header><h1>📦 Stock Keeper</h1><p>Know what you have, know what to refill</p></header>
+<header><h1>📦 General Stock</h1><p>Know what you have, know what to refill</p></header>
 <main id="v"></main>
 <button id="fab" aria-label="Add material">＋</button>
-<nav><button data-t="dash">🏠<br>Home</button><button data-t="list">📋<br>Stock<i id="nb"></i></button><button data-t="cats">🏷️<br>Categories</button></nav>
+<nav><button data-t="dash">🏠<br>Home</button><button data-t="list">📋<br>Stock<i id="nb"></i></button><button data-t="cats">🏷️<br>Categories</button><button data-t="bk">💾<br>Backup</button></nav>
 <div class="md" id="md" hidden><div class="mb" id="mbx"></div></div>
 <div id="ts"></div>
 <div id="cm" hidden><video id="cv" playsinline muted autoplay></video><div class="row"><button class="bt g" data-a="cc">Cancel</button><button class="bt" data-a="snap">📸 Capture</button></div></div>
@@ -78,12 +92,12 @@ const save=()=>DB.set(S).catch(()=>toast("Could not save on this device"));
 /* ================= FIREBASE SYNC ================= */
 // 1) Firebase Console > Project settings > Your apps > Web app > copy the config here
 const FIREBASE_CONFIG={
- apiKey:"AIzaSyBsuK9qTUe5S7Wi-a5gPO9wmmSqvgKpKjE",
- authDomain:"stock-d2fec.firebaseapp.com",
- projectId:"stock-d2fec",
- storageBucket:"stock-d2fec.firebasestorage.app",
- messagingSenderId:"162073267577",
- appId:"1:162073267577:web:b4aad0867218b50ec9f3a8"
+ apiKey:"YOUR_API_KEY",
+ authDomain:"YOUR_PROJECT_ID.firebaseapp.com",
+ projectId:"YOUR_PROJECT_ID",
+ storageBucket:"YOUR_PROJECT_ID.appspot.com",
+ messagingSenderId:"YOUR_SENDER_ID",
+ appId:"YOUR_APP_ID"
 };
 const CONFIGURED=!/^YOUR_/.test(FIREBASE_CONFIG.apiKey);
 const r3=x=>Math.round((+x||0)*1000)/1000;
@@ -176,14 +190,16 @@ const close=()=>{$("#md").hidden=true};
 function ask(m,fn){Q=fn;modal(`<p>${m}</p><div class="row"><button class="bt g" data-a="cx">Cancel</button><button class="bt rd" data-a="qok">Yes</button></div>`)}
 function img(f){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,640/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.72))};i.src=r.result};r.readAsDataURL(f)})}
 const st=i=>r3(i.qty)<=0?"out":r3(i.qty)<=i.min?"low":"ok";
-const card=i=>{const s=st(i);return `<div class="it"><div class="ph" data-e="${i.id}">${i.photo?`<img src="${i.photo}" alt="">`:"📦"}</div><div class="nf" data-e="${i.id}"><b>${esc(i.name)}</b><small>${esc(i.cat)}${i.loc?" · 📍 "+esc(i.loc):""}</small><span class="bd ${s}">${r3(i.qty)} ${esc(i.unit)}${s=="out"?" · Out of stock":s=="low"?" · Low stock":""}</span></div><div class="ab"><button class="bi" data-m="in:${i.id}" aria-label="Stock in">＋</button><button class="bo" data-m="out:${i.id}" aria-label="Stock out">−</button></div></div>`};
-const sec=(t,a)=>a.length?`<h4>${t}</h4>${a.map(card).join("")}`:"";
-function dash(lo,ou){const n=S.items.length,bad=lo.length+ou.length,old=S.lb&&Date.now()-S.lb>6048e5;
+const card=i=>{const s=st(i);return `<div class="it s-${s}"><div class="ph" data-e="${i.id}">${i.photo?`<img src="${i.photo}" alt="">`:"📦"}</div><div class="nf" data-e="${i.id}"><b>${esc(i.name)}</b><small>${esc(i.cat)}${i.loc?" · 📍 "+esc(i.loc):""}</small><span class="bd ${s}">${r3(i.qty)} ${esc(i.unit)}${s=="out"?" · Out of stock":s=="low"?" · Low stock":""}</span></div><div class="ab"><button class="bi" data-m="in:${i.id}" aria-label="Stock in">＋</button><button class="bo" data-m="out:${i.id}" aria-label="Stock out">−</button></div></div>`};
+const sec=(t,a)=>`<h4>${t} (${a.length})</h4>${a.length?a.map(card).join(""):`<p class="mu">None 👍</p>`}`;
+function dash(lo,ou){const n=S.items.length,bad=lo.length+ou.length;
 return `<div class="grid"><div class="t t1">${n}<small>Materials</small></div><div class="t t2">${S.cats.length}<small>Categories</small></div><div class="t t3">${lo.length}<small>Low stock</small></div><div class="t t4">${ou.length}<small>Out of stock</small></div></div>
-${bad?`<div class="warn">⚠️ ${bad} item${bad>1?"s":""} need refilling</div>`:n?`<div class="ok">✅ All stock levels are healthy</div>`:`<div class="ok">Tap ＋ to add your first material</div>`}
+<div class="row" style="margin-top:12px"><button class="bt" data-a="pi" style="background:var(--gr)">＋ Stock in</button><button class="bt rd" data-a="po">− Stock out</button></div>
+${bad?`<div class="warn">⚠️ ${bad} item${bad>1?"s":""} need refilling</div>`:n?`<div class="ok">✅ All stock levels are healthy</div>`:""}
 ${sec("Out of stock",ou)}${sec("Low stock",lo)}
-<h4>Recent stock movements</h4>${S.log.slice(-8).reverse().map(l=>`<div class="lg"><span>${l.k=="in"?"🟢 In":"🔴 Out"}</span><b>${esc(l.name)}</b> ${l.n}<small>${new Date(l.t).toLocaleString([],{dateStyle:"short",timeStyle:"short"})}</small></div>`).join("")||`<p class="mu">Nothing yet. Use ＋ or − on a material.</p>`}
-<h4>Backup</h4><div class="bk"><p class="mu">${S.lb?"Last backup: "+new Date(S.lb).toLocaleDateString():"No backup yet"}${old?" · time for a new backup":""}</p><button class="bt w" data-a="bk">☁️ Back up to Google Drive</button><label class="bt g">Restore from backup<input type="file" accept=".json,application/json" hidden id="rs"></label></div>${acct()}`}
+<h4>Recent stock movements</h4>${S.log.slice(-8).reverse().map(l=>`<div class="lg"><span>${l.k=="in"?"🟢 In":"🔴 Out"}</span><b>${esc(l.name)}</b> ${l.n}<small>${new Date(l.t).toLocaleString([],{dateStyle:"short",timeStyle:"short"})}</small></div>`).join("")||`<p class="mu">No stock movements yet.</p>`}
+${acct()}`}
+const bkp=()=>{const old=S.lb&&Date.now()-S.lb>6048e5;return `<h3>Backup</h3><div class="bk"><p class="mu">${S.lb?"Last backup: "+new Date(S.lb).toLocaleDateString():"No backup yet"}${old?" · time for a new backup":""}</p><button class="bt w" data-a="bk">💾 Save backup file</button><p class="mu">Saves a .json file on this device.</p><label class="bt g">Restore from backup file<input type="file" accept=".json,application/json" hidden id="rs"></label></div>`};
 function items(){const a=S.items.filter(i=>(!fc||i.cat==fc)&&i.name.toLowerCase().includes(q.toLowerCase()));return a.map(card).join("")||`<p class="mu">No materials found</p>`}
 const list=()=>`<input id="q" class="sr" placeholder="Search material…" value="${esc(q)}"><div class="chips"><span class="ch ${fc?"":"on"}" data-c="">All</span>${S.cats.map(c=>`<span class="ch ${fc==c?"on":""}" data-c="${esc(c)}">${esc(c)}</span>`).join("")}</div><div id="lr">${items()}</div>`;
 const cats=()=>`<div class="row"><input id="nc" class="sr" placeholder="New category name"><button class="bt" data-a="ac" style="flex:none;margin-bottom:8px">Add</button></div>${S.cats.map((c,i)=>`<div class="lg"><b>${esc(c)}</b><small>${S.items.filter(x=>x.cat==c).length} items</small><button class="bo" data-a="dc:${i}" aria-label="Delete category">✕</button></div>`).join("")}`;
@@ -192,15 +208,17 @@ if(C&&!AR){$("#v").innerHTML=`<p class="mu">Loading…</p>`;$("#fab").style.disp
 if(gate){$("#v").innerHTML=loginView();$("#fab").style.display="none";return}
 const lo=S.items.filter(i=>st(i)=="low"),ou=S.items.filter(i=>st(i)=="out");$("#nb").textContent=lo.length+ou.length||"";
 document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));
-$("#v").innerHTML=tab=="dash"?dash(lo,ou):tab=="list"?list():cats();$("#fab").style.display=tab=="cats"?"none":"flex"}
+$("#v").innerHTML=tab=="dash"?dash(lo,ou):tab=="list"?list():tab=="bk"?bkp():cats();$("#fab").style.display=tab=="cats"||tab=="bk"?"none":"flex"}
 const pic=u=>u?`<img src="${u}" alt="">`:"<span>No photo yet</span>";
 function form(id){const i=id?S.items.find(x=>x.id==id):null;D=i?{...i}:{id:0,name:"",photo:"",cat:S.cats[0],unit:"pcs",qty:0,min:0,loc:"",locPhoto:"",note:""};
 const pk=(k,l)=>`<label>${l}</label><div class="pic" id="p_${k}">${pic(D[k])}</div><div class="row"><button class="bt" data-cam="${k}">📷 Camera</button><input type="file" accept="image/*" capture="environment" hidden id="fc_${k}" data-p="${k}"><label class="bt g">🖼️ Gallery<input type="file" accept="image/*" hidden data-p="${k}"></label></div>`;
 modal(`<h3>${i?"Edit material":"Add material"}</h3><label>Name</label><input id="f_name" class="sr" value="${esc(D.name)}">${pk("photo","Material photo")}<label>Category</label><select id="f_cat" class="sr">${S.cats.map(c=>`<option ${c==D.cat?"selected":""}>${esc(c)}</option>`).join("")}</select><div class="row"><div><label>Unit</label><input id="f_unit" class="sr" list="ul" value="${esc(D.unit)}"><datalist id="ul"><option>pcs<option>kg<option>g<option>litre<option>metre<option>box<option>bag</datalist></div><div><label>Quantity in hand</label><input id="f_qty" class="sr" type="number" inputmode="decimal" value="${r3(D.qty)}"></div></div><label>Minimum level</label><input id="f_min" class="sr" type="number" inputmode="decimal" value="${D.min}"><label>Storage location</label><input id="f_loc" class="sr" value="${esc(D.loc)}">${pk("locPhoto","Storage location photo")}<label>Note</label><textarea id="f_note" class="sr" rows="2">${esc(D.note)}</textarea><p id="er" class="er"></p><div class="row"><button class="bt g" data-a="cx">Cancel</button><button class="bt" data-a="sv">Save</button></div>${i?`<button class="bt rd w" data-a="del">Delete material</button>`:""}`)}
+function pick(k){if(!S.items.length){toast("Add a material first");return}
+modal(`<h3>${k=="in"?"Stock in":"Stock out"}</h3><label>Choose material</label><select id="qs" class="sr">${[...S.items].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${i.id}">${esc(i.name)} (${r3(i.qty)} ${esc(i.unit)})</option>`).join("")}</select><div class="row"><button class="bt g" data-a="cx">Cancel</button><button class="bt" data-a="qn:${k}">Next</button></div>`)}
 function mv(k,id){const i=S.items.find(x=>x.id==id);M={k,id};modal(`<h3>${k=="in"?"Stock in":"Stock out"}: ${esc(i.name)}</h3><p class="mu">In hand: ${r3(i.qty)} ${esc(i.unit)}</p><input id="mq" class="sr" type="number" inputmode="decimal" min="0" value="1"><p id="er" class="er"></p><div class="row"><button class="bt g" data-a="cx">Cancel</button><button class="bt ${k=="in"?"":"rd"}" data-a="mok">Confirm</button></div>`)}
-async function backup(){const f=new File([JSON.stringify(S)],"stock-backup-"+new Date().toISOString().slice(0,10)+".json",{type:"application/json"});
-try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Stock backup"});S.lb=Date.now();putMeta();render();return}}catch(e){if(e.name=="AbortError")return}
-toast("Sharing is not supported here. Open the app in Chrome or Safari on your phone.")}
+function backup(){const b=new Blob([JSON.stringify(S)],{type:"application/json"}),a=document.createElement("a");
+a.href=URL.createObjectURL(b);a.download="stock-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();
+setTimeout(()=>URL.revokeObjectURL(a.href),4000);S.lb=Date.now();putMeta();render();toast("Backup file saved")}
 let CS=null,CK="";
 function stopCam(){if(CS){CS.getTracks().forEach(t=>t.stop());CS=null}$("#cv").srcObject=null;$("#cm").hidden=true}
 async function openCam(k){CK=k;const fb=()=>$("#fc_"+k).click();
@@ -231,6 +249,8 @@ const s=st(i);if(s=="out")toast("⚠️ "+i.name+" is out of stock");else if(s==
 else if(a=="bk")backup();
 else if(a=="cc")stopCam();
 else if(a=="snap")snap();
+else if(a=="pi"||a=="po")pick(a=="pi"?"in":"out");
+else if(a.startsWith("qn:"))mv(a.slice(3),$("#qs").value);
 else if(a=="li"||a=="su")authGo(a);
 else if(a=="fp")resetPw();
 else if(a=="lo")ask("Sign out from this device?",()=>C.AU.signOut(C.auth))});
