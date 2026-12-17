@@ -1,0 +1,1325 @@
+<!doctype html>
+<!--
+  Machinery — Shop Stock (Firebase sync version)
+  ==============================================
+  1) Paste your Firebase web config into FIREBASE_CONFIG (search for it below).
+  2) Firebase Console: turn on Authentication > Email/Password and create a
+     Firestore database. Rules (same as before) are:
+       match /users/{uid}/{document=**} {
+         allow read, write: if request.auth != null && request.auth.uid == uid; }
+  3) Host this file over https:// and sign in with the same email on every device.
+  Until the config is filled in, the app keeps working on this device only.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#141b26" />
+<link rel="icon" href="data:," />
+<title>Machinery — Shop Stock</title>
+<style>
+  :root{
+    --bg:#f2f4f7; --surface:#ffffff; --surface2:#eef1f5;
+    --ink:#16202e; --muted:#647386; --line:#dde3ea;
+    --head:#141b26; --head-ink:#f4f7fb;
+    --accent:#f59e0b; --accent-ink:#231600; --accent-dark:#b45309;
+    --green:#15803d; --green-bg:#e7f6ec;
+    --red:#dc2626; --red-bg:#fdecec;
+    --amber:#b45309; --amber-bg:#fdf0dd;
+    --blue:#1d6fd1; --blue-bg:#e8f1fc;
+    --shadow:0 1px 3px rgba(16,24,40,.08),0 4px 14px rgba(16,24,40,.05);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e141d; --surface:#182130; --surface2:#1f2a3c;
+      --ink:#eef3f9; --muted:#97a6ba; --line:#2a3749;
+      --head:#0a0f17; --head-ink:#f4f7fb;
+      --accent:#f5a623; --accent-ink:#231600; --accent-dark:#fbbf24;
+      --green:#4ade80; --green-bg:#123524;
+      --red:#f87171; --red-bg:#3d1a1a;
+      --amber:#fbbf24; --amber-bg:#3a2c10;
+      --blue:#7db8f5; --blue-bg:#16304d;
+      --shadow:0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+    font-size:16px;line-height:1.45;
+    padding-bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  @media (min-width:860px){ body{padding-bottom:24px} }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  h1,h2,h3{margin:0;line-height:1.2}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 14px}
+
+  /* ---------- Header ---------- */
+  header{background:var(--head);color:var(--head-ink);position:sticky;top:0;z-index:40;
+    border-bottom:3px solid var(--accent)}
+  .head-in{display:flex;align-items:center;gap:12px;padding:12px 0 10px}
+  .logo{width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:var(--accent);
+    display:grid;place-items:center;color:var(--accent-ink)}
+  .logo svg{width:26px;height:26px}
+  .head-title{font-size:21px;font-weight:800;letter-spacing:.2px}
+  .head-sub{font-size:12.5px;opacity:.75;margin-top:1px}
+  nav.topnav{display:none;margin-left:auto;gap:6px}
+  @media (min-width:860px){ nav.topnav{display:flex} }
+  nav.topnav button{background:transparent;border:0;color:var(--head-ink);opacity:.8;
+    padding:10px 14px;border-radius:9px;font-weight:600;min-height:44px}
+  nav.topnav button.active{background:rgba(255,255,255,.13);opacity:1;color:#fff;
+    box-shadow:inset 0 -3px 0 var(--accent)}
+
+  /* ---------- Bottom nav (phone) ---------- */
+  nav.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);
+    border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  @media (min-width:860px){ nav.bottomnav{display:none} }
+  nav.bottomnav button{background:none;border:0;color:var(--muted);padding:7px 2px 6px;
+    display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:600;min-height:56px}
+  nav.bottomnav button svg{width:23px;height:23px}
+  nav.bottomnav button.active{color:var(--accent-dark)}
+
+  main{padding:16px 0 8px}
+  .page{display:none}
+  .page.active{display:block}
+  .page-title{font-size:22px;font-weight:800;margin:2px 0 14px}
+
+  /* ---------- Cards & stats ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+  .card h2{font-size:16.5px;font-weight:750;margin-bottom:10px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  @media (min-width:860px){ .stats{grid-template-columns:repeat(4,1fr)} }
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:14px}
+  .stat .num{font-size:30px;font-weight:850;line-height:1.05}
+  .stat .lbl{font-size:13px;color:var(--muted);font-weight:600;margin-top:3px}
+  .stat.s-in .num{color:var(--green)} .stat.s-out .num{color:var(--red)}
+  .stat.s-low .num{color:var(--amber)} .stat.s-all .num{color:var(--blue)}
+
+  /* ---------- Buttons ---------- */
+  .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .big-btn{border:0;border-radius:var(--radius);padding:16px 6px 13px;min-height:86px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+    font-weight:750;font-size:15px;box-shadow:var(--shadow)}
+  .big-btn svg{width:27px;height:27px}
+  .big-btn.add{background:var(--accent);color:var(--accent-ink)}
+  .big-btn.in{background:var(--green);color:#fff}
+  .big-btn.out{background:var(--head);color:#fff}
+  @media (prefers-color-scheme: dark){ .big-btn.out{background:#2a3749} }
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);
+    background:var(--surface);border-radius:10px;padding:11px 16px;font-weight:700;min-height:48px}
+  .btn svg{width:19px;height:19px;flex:0 0 auto}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.green{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.dark{background:var(--head);border-color:var(--head);color:#fff}
+  .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+  .btn.block{width:100%}
+  .btn.small{min-height:40px;padding:7px 12px;font-size:14px;border-radius:9px}
+  .btn-row{display:flex;flex-wrap:wrap;gap:9px}
+
+  /* ---------- Material rows ---------- */
+  .mat-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;
+    border:0;border-bottom:1px solid var(--line);padding:11px 2px;min-height:64px}
+  .mat-row:last-child{border-bottom:0}
+  .thumb{width:52px;height:52px;flex:0 0 52px;border-radius:10px;object-fit:cover;
+    background:var(--surface2);border:1px solid var(--line)}
+  .thumb-ph{display:grid;place-items:center;color:var(--muted)}
+  .thumb-ph svg{width:24px;height:24px}
+  .mat-main{flex:1;min-width:0}
+  .mat-name{font-weight:750;overflow-wrap:anywhere}
+  .mat-meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+  .mat-qty{text-align:right;flex:0 0 auto}
+  .mat-qty .q{font-size:19px;font-weight:850}
+  .mat-qty .u{font-size:12px;color:var(--muted);font-weight:600}
+  .badge{display:inline-block;white-space:nowrap;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}
+  .badge.ok{background:var(--green-bg);color:var(--green)}
+  .badge.low{background:var(--amber-bg);color:var(--amber)}
+  .badge.out{background:var(--red-bg);color:var(--red)}
+  .badge.in{background:var(--green-bg);color:var(--green)}
+  .badge.outb{background:var(--red-bg);color:var(--red)}
+
+  .empty{text-align:center;padding:34px 18px;color:var(--muted)}
+  .empty .big{font-size:44px;line-height:1;margin-bottom:10px}
+  .empty h3{color:var(--ink);font-size:18px;margin-bottom:6px}
+  .empty p{margin:0 auto 16px;max-width:380px}
+
+  /* ---------- Forms ---------- */
+  .form-grid{display:grid;grid-template-columns:1fr;gap:13px}
+  @media (min-width:640px){ .form-grid{grid-template-columns:1fr 1fr} .form-grid .full{grid-column:1/-1} }
+  label.field{display:block;font-weight:700;font-size:14px}
+  label.field .hint{font-weight:500;color:var(--muted);font-size:12.5px}
+  label.field input,label.field select{
+    display:block;width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--surface);min-height:50px;font-weight:500}
+  label.field input:focus,label.field select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:420px){ .photo-grid{grid-template-columns:1fr} }
+  .photo-box{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center;background:var(--surface2)}
+  .photo-box .pt{font-weight:800;margin-bottom:8px}
+  .photo-box img{width:100%;height:150px;object-fit:cover;border-radius:9px;display:block;margin-bottom:9px}
+  .photo-box input[type=file]{width:100%;font-size:13.5px;min-height:44px;padding:8px 0}
+  .form-error{display:none;background:var(--red-bg);color:var(--red);font-weight:700;
+    border-radius:10px;padding:11px 13px;margin-bottom:13px}
+  .form-error.show{display:block}
+  .stock-note{font-size:13.5px;color:var(--muted);margin-top:6px;font-weight:600}
+
+  /* ---------- Search / filters ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:12px}
+  .toolbar .search{flex:1 1 200px;position:relative}
+  .toolbar input[type=search],.toolbar select{width:100%;padding:12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--surface);min-height:50px}
+  .toolbar select{width:auto;flex:0 1 auto}
+
+  /* ---------- Report table ---------- */
+  .rep-head{display:none}
+  @media (min-width:860px){
+    .rep-row{display:grid;grid-template-columns:56px 1fr auto;
+      gap:14px;align-items:center}
+    .rep-head{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;
+      letter-spacing:.4px;padding:4px 2px 9px;border-bottom:2px solid var(--line)}
+  }
+  .rep-row{border-bottom:1px solid var(--line);padding:11px 2px}
+  .rep-row:last-child{border-bottom:0}
+  @media (max-width:859px){
+    .rep-row{display:grid;grid-template-columns:52px 1fr;gap:6px 12px;align-items:start}
+    .rep-actions{grid-column:1/-1;margin-top:8px}
+    .rep-actions .btn{flex:1}
+    .rep-cells{min-width:0}
+    .rep-line2{font-size:13.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  }
+  .rep-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .rep-actions .btn{min-height:38px;padding:6px 11px;font-size:13.5px}
+  .totals{display:flex;flex-wrap:wrap;gap:8px 22px;font-weight:700}
+  .totals span b{font-size:18px}
+
+  .hist-row{display:flex;gap:11px;align-items:flex-start;border-bottom:1px solid var(--line);padding:11px 2px}
+  .hist-row:last-child{border-bottom:0}
+  .hist-main{flex:1;min-width:0}
+  .hist-qty{font-weight:850;font-size:17px;text-align:right;flex:0 0 auto}
+  .hist-qty.in{color:var(--green)} .hist-qty.out{color:var(--red)}
+
+  /* ---------- Modal / toast ---------- */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(8,12,20,.62);z-index:60;
+    align-items:flex-end;justify-content:center;padding:0}
+  .overlay.show{display:flex}
+  @media (min-width:640px){ .overlay{align-items:center;padding:20px} }
+  .sheet{background:var(--surface);width:100%;max-width:560px;max-height:92dvh;overflow:auto;
+    border-radius:18px 18px 0 0;padding:20px 18px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  @media (min-width:640px){ .sheet{border-radius:18px;padding-bottom:20px} }
+  .sheet h2{font-size:20px;margin-bottom:4px;overflow-wrap:anywhere}
+  .sheet .sub{color:var(--muted);margin-bottom:14px;overflow-wrap:anywhere}
+  .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .detail-grid .d{background:var(--surface2);border-radius:10px;padding:10px 12px}
+  .detail-grid .d .k{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .detail-grid .d .v{font-weight:800;font-size:17px;margin-top:2px;overflow-wrap:anywhere}
+  .detail-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  @media (max-width:420px){ .detail-photos{grid-template-columns:1fr} }
+  .detail-photos figure{margin:0}
+  .detail-photos img{width:100%;height:190px;object-fit:cover;border-radius:11px;border:1px solid var(--line);display:block}
+  .detail-photos figcaption{font-weight:750;font-size:13.5px;margin-top:6px;text-align:center}
+  .detail-photos .no-photo{height:190px;border:2px dashed var(--line);border-radius:11px;
+    display:grid;place-items:center;color:var(--muted);font-weight:600;text-align:center;padding:10px}
+  #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:var(--head);color:#fff;font-weight:700;padding:13px 20px;border-radius:999px;z-index:80;
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:92vw;text-align:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  @media (min-width:860px){ #toast{bottom:28px} }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  footer.note{color:var(--muted);font-size:13px;text-align:center;padding:16px 18px 6px;max-width:640px;margin:0 auto}
+  footer.note b{color:var(--ink)}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap head-in">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>
+    </div>
+    <div>
+      <div class="head-title">Machinery</div>
+      <div class="head-sub">Shop Stock</div>
+    </div>
+    <nav class="topnav" id="topNav" aria-label="Main"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= DASHBOARD ================= -->
+  <section class="page active" id="page-dashboard">
+    <div class="stats" id="dashStats"></div>
+
+    <div class="actions">
+      <button class="big-btn add" data-goto="add">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Add Material
+      </button>
+      <button class="big-btn in" data-goto="stockin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 9.5l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Stock In
+      </button>
+      <button class="big-btn out" data-goto="stockout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Stock Out
+      </button>
+    </div>
+
+    <button class="btn block" data-action="dl-lowout" style="margin-bottom:14px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 9.5l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      Download Low / Out of Stock List (CSV)
+    </button>
+
+    <div id="dashBody"></div>
+  </section>
+
+  <!-- ================= ADD / EDIT MATERIAL ================= -->
+  <section class="page" id="page-add">
+    <h1 class="page-title" id="addTitle">Add Material</h1>
+    <div class="card">
+      <div class="form-error" id="addError"></div>
+      <form id="addForm" novalidate>
+        <div class="form-grid">
+          <label class="field full">Material Name *
+            <input id="f-name" aria-label="Material Name" type="text" placeholder="e.g. Bearing 6204" autocomplete="off" />
+          </label>
+          <label class="field">Category
+            <input id="f-category" aria-label="Category" type="text" list="catList" placeholder="e.g. Bearings" autocomplete="off" />
+            <datalist id="catList">
+              <option value="Bearings"></option><option value="Belts"></option>
+              <option value="Motors"></option><option value="Tools"></option>
+              <option value="Spare Parts"></option><option value="Electrical"></option>
+              <option value="Fasteners"></option><option value="Lubricants"></option>
+              <option value="Pipes &amp; Fittings"></option><option value="Other"></option>
+            </datalist>
+          </label>
+          <label class="field">Unit
+            <select id="f-unit" aria-label="Unit">
+              <option>Pcs</option><option>Nos</option><option>Set</option><option>Pair</option>
+              <option>Box</option><option>Bag</option><option>Roll</option><option>Kg</option>
+              <option>Litre</option><option>Metre</option>
+            </select>
+          </label>
+          <label class="field">Stock Quantity
+            <input id="f-qty" aria-label="Stock Quantity" type="number" min="0" step="any" inputmode="decimal" placeholder="0" />
+          </label>
+          <label class="field">Minimum Level <span class="hint">(warn when stock reaches this)</span>
+            <input id="f-min" aria-label="Minimum Level" type="number" min="0" step="any" inputmode="decimal" placeholder="0" />
+          </label>
+          <label class="field">Store <span class="hint">(where it is kept)</span>
+            <input id="f-store" aria-label="Store" type="text" list="storeList" placeholder="e.g. Store 1, Rack A" autocomplete="off" />
+            <datalist id="storeList">
+              <option value="Main Store"></option><option value="Store 1"></option>
+              <option value="Store 2"></option><option value="Godown"></option><option value="Shop Shelf"></option>
+            </datalist>
+          </label>
+          <label class="field">Price <span class="hint">(optional, per unit)</span>
+            <input id="f-price" aria-label="Price" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" />
+          </label>
+        </div>
+
+        <div class="photo-grid" style="margin-top:16px">
+          <div class="photo-box">
+            <div class="pt">📷 Material Photo</div>
+            <img id="prev-photo" alt="Material photo preview" style="display:none" />
+            <input id="f-photo" type="file" accept="image/*" aria-label="Material Photo" />
+            <button type="button" class="btn small" id="rm-photo" style="display:none">Remove Photo</button>
+          </div>
+          <div class="photo-box">
+            <div class="pt">📍 Location Photo</div>
+            <img id="prev-loc" alt="Location photo preview" style="display:none" />
+            <input id="f-loc" type="file" accept="image/*" aria-label="Location Photo" />
+            <button type="button" class="btn small" id="rm-loc" style="display:none">Remove Photo</button>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:18px">
+          <button type="submit" class="btn primary" id="addSave" style="flex:1">Save Material</button>
+          <button type="button" class="btn" id="addCancel" style="display:none">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= STOCK IN ================= -->
+  <section class="page" id="page-stockin">
+    <h1 class="page-title">Stock In</h1>
+    <div id="stockinBody"></div>
+  </section>
+
+  <!-- ================= STOCK OUT ================= -->
+  <section class="page" id="page-stockout">
+    <h1 class="page-title">Stock Out</h1>
+    <div id="stockoutBody"></div>
+  </section>
+
+  <!-- ================= REPORT ================= -->
+  <section class="page" id="page-report">
+    <h1 class="page-title">Full Report</h1>
+    <div id="reportBody"></div>
+  </section>
+
+  <footer class="note" id="appNote"></footer>
+</main>
+
+<nav class="bottomnav" id="bottomNav" aria-label="Main"></nav>
+
+<!-- Login -->
+<div class="overlay" id="loginOverlay" role="dialog" aria-modal="true">
+  <div class="sheet" style="max-width:420px">
+    <h2>Sign in to sync</h2>
+    <p class="sub">Use the same email and password on every phone and computer to see the same stock.</p>
+    <div class="form-error" id="loginError"></div>
+    <div class="form-grid">
+      <label class="field">Email<input type="email" id="loginEmail" autocomplete="email" /></label>
+      <label class="field">Password<input type="password" id="loginPass" autocomplete="current-password" /></label>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn primary" id="loginGo" style="flex:1">Sign in</button>
+      <button class="btn" id="loginNew" style="flex:1">Create account</button>
+    </div>
+    <p style="margin:12px 0 0"><button class="btn small" id="loginReset" type="button">Forgot password?</button></p>
+  </div>
+</div>
+
+<!-- Material detail sheet -->
+<div class="overlay" id="detailOverlay" role="dialog" aria-modal="true">
+  <div class="sheet" id="detailSheet"></div>
+</div>
+
+<!-- Confirm sheet -->
+<div class="overlay" id="confirmOverlay" role="dialog" aria-modal="true">
+  <div class="sheet" style="max-width:420px">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p class="sub" id="confirmMsg"></p>
+    <div class="btn-row">
+      <button class="btn danger" id="confirmYes" style="flex:1">Yes</button>
+      <button class="btn" id="confirmNo" style="flex:1">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script type="module">
+"use strict";
+/* ============================================================
+   Machinery — Shop Stock (standalone)
+   Data syncs live through Firebase (Firestore) once FIREBASE_CONFIG is filled in.
+   ============================================================ */
+var LS_KEY = "machineryAppDataV1";
+/* ============ FIREBASE CONFIG: paste your values here ============ */
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBsuK9qTUe5S7Wi-a5gPO9wmmSqvgKpKjE",
+  authDomain: "stock-d2fec.firebaseapp.com",
+  projectId: "stock-d2fec",
+  storageBucket: "stock-d2fec.firebasestorage.app",
+  messagingSenderId: "162073267577",
+  appId: "1:162073267577:web:b4aad0867218b50ec9f3a8"
+};
+/* ================================================================= */
+var CONFIGURED = !/^YOUR_/.test(FIREBASE_CONFIG.apiKey);
+var data = CONFIGURED ? { materials: [], history: [] } : loadData();
+var editingId = null;
+var formPhotos = { photo: null, locPhoto: null };
+var dashSearch = "";
+var repSearch = "", repStatus = "all", histType = "all";
+var confirmCb = null;
+
+function loadData(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && Array.isArray(d.materials) && Array.isArray(d.history)) return d;
+    }
+  }catch(e){}
+  return { materials: [], history: [] };
+}
+function saveData(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(data)); return true; }
+  catch(e){
+    toast("Storage is full — try smaller photos or delete old items.");
+    return false;
+  }
+}
+
+/* ---------------- Firebase sync ---------------- */
+var C = null, U = null, unsubs = [], localChecked = false, migrating = false;
+function live(){ return !!(C && U); }
+function cloudFail(e){ console.error(e); toast("Could not sync. Check your internet connection."); }
+function dref(col, id){ return C.F.doc(C.db, "users", U.uid, col, String(id)); }
+function cref(col){ return C.F.collection(C.db, "users", U.uid, col); }
+function clean(o){ return JSON.parse(JSON.stringify(o)); }
+function initCloud(){
+  if(!CONFIGURED) return Promise.resolve(false);
+  var B = "https://www.gstatic.com/firebasejs/10.14.1/";
+  return Promise.all([import(B + "firebase-app.js"), import(B + "firebase-firestore.js"), import(B + "firebase-auth.js")])
+    .then(function(m){
+      var app = m[0].initializeApp(FIREBASE_CONFIG);
+      var db = m[1].initializeFirestore(app, { localCache: m[1].persistentLocalCache({ tabManager: m[1].persistentMultipleTabManager() }) });
+      C = { F: m[1], AU: m[2], db: db, auth: m[2].getAuth(app) };
+      return true;
+    }).catch(function(e){ console.error(e); C = null; return false; });
+}
+function softRender(){
+  var a = document.activeElement;
+  var busy = a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
+  if(busy){ renderDashboard(); return; }
+  renderAll();
+}
+function startSync(){
+  var F = C.F;
+  unsubs = [
+    F.onSnapshot(cref("mc_materials"), function(s){
+      data.materials = s.docs.map(function(d){ return d.data(); });
+      softRender();
+    }, cloudFail),
+    F.onSnapshot(cref("mc_history"), function(s){
+      data.history = s.docs.map(function(d){ return d.data(); }).sort(function(a,b){ return (a.ts||0) - (b.ts||0); });
+      softRender();
+    }, cloudFail),
+    F.onSnapshot(dref("mc_meta", "main"), function(s){
+      if(s.exists()){ if(!s.metadata.fromCache) checkLocal(); }
+      else if(!s.metadata.fromCache) migrate();
+    }, cloudFail)
+  ];
+}
+function readLocal(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && Array.isArray(d.materials) && Array.isArray(d.history) && (d.materials.length || d.history.length)) return d;
+    }
+  }catch(e){}
+  return null;
+}
+function archiveLocal(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw) localStorage.setItem(LS_KEY + "_uploaded", raw);
+    localStorage.removeItem(LS_KEY);
+  }catch(e){}
+}
+function restoreAll(d, fresh){
+  var F = C.F, ops = [];
+  var mats = clean(d.materials), hist = clean(d.history);
+  mats.forEach(function(m){ if(!m.id) m.id = uid(); });
+  hist.forEach(function(h){ if(!h.id) h.id = uid(); });
+  var keepM = {}, keepH = {};
+  mats.forEach(function(m){ keepM[m.id] = 1; });
+  hist.forEach(function(h){ keepH[h.id] = 1; });
+  if(!fresh){
+    data.materials.forEach(function(m){ if(!keepM[m.id]) ops.push([25, function(b){ b.delete(dref("mc_materials", m.id)); }]); });
+    data.history.forEach(function(h){ if(!keepH[h.id]) ops.push([1, function(b){ b.delete(dref("mc_history", h.id)); }]); });
+  }
+  ops.push([1, function(b){ b.set(dref("mc_meta", "main"), { updatedAt: Date.now() }); }]);
+  mats.forEach(function(m){ ops.push([25, function(b){ b.set(dref("mc_materials", m.id), m); }]); });
+  hist.forEach(function(h){ ops.push([1, function(b){ b.set(dref("mc_history", h.id), h); }]); });
+  var chain = Promise.resolve(), batch = null, weight = 0;
+  function flush(){
+    var b = batch; batch = null; weight = 0;
+    if(b) chain = chain.then(function(){ return b.commit(); });
+  }
+  ops.forEach(function(op){
+    if(!batch) batch = F.writeBatch(C.db);
+    op[1](batch); weight += op[0];
+    if(weight >= 200) flush();
+  });
+  flush();
+  return chain;
+}
+function migrate(){
+  if(migrating) return; migrating = true; localChecked = true;
+  var L = readLocal();
+  restoreAll(L || { materials: [], history: [] }, true).then(function(){
+    if(L){ archiveLocal(); toast("Data from this device is now saved to the cloud."); }
+  }).catch(cloudFail).then(function(){ migrating = false; });
+}
+function checkLocal(){
+  if(localChecked) return; localChecked = true;
+  var L = readLocal();
+  if(!L) return;
+  askConfirm("Add this device's data to the cloud?",
+    L.materials.length + " material(s) are saved only on this device. Add them to your cloud account so every device sees them?",
+    function(){
+      var haveM = {}, haveH = {};
+      data.materials.forEach(function(m){ haveM[m.id] = 1; });
+      data.history.forEach(function(h){ haveH[h.id] = 1; });
+      var merged = {
+        materials: data.materials.concat(L.materials.filter(function(m){ return !haveM[m.id]; })),
+        history: data.history.concat(L.history.filter(function(h){ return !haveH[h.id]; }))
+      };
+      toast("Uploading…");
+      restoreAll(merged, false).then(function(){
+        archiveLocal(); toast("Done. This device's data is now in the cloud.");
+      }).catch(cloudFail);
+    });
+}
+function putMaterial(m){
+  if(live()){ C.F.setDoc(dref("mc_materials", m.id), clean(m)).catch(cloudFail); return true; }
+  return saveData();
+}
+function removeMaterial(id){
+  if(live()){ C.F.deleteDoc(dref("mc_materials", id)).catch(cloudFail); return true; }
+  return saveData();
+}
+function commitMove(m, isIn, qty, entry){
+  if(!live()) return saveData();
+  var F = C.F, b = F.writeBatch(C.db);
+  b.update(dref("mc_materials", m.id), { qty: F.increment(isIn ? qty : -qty) });
+  b.set(dref("mc_history", entry.id), clean(entry));
+  b.commit().catch(cloudFail);
+  return true;
+}
+function applyRestore(d){
+  if(!live()){ data = d; if(saveData()){ toast("Backup restored."); renderAll(); } return; }
+  toast("Restoring…");
+  restoreAll(d, false).then(function(){ toast("Backup restored."); }).catch(cloudFail);
+}
+/* ---- login screen ---- */
+function loginMsg(c){
+  var m = {
+    "auth/invalid-credential": "Wrong email or password",
+    "auth/wrong-password": "Wrong email or password",
+    "auth/user-not-found": "Wrong email or password",
+    "auth/email-already-in-use": "This email already has an account. Tap Sign in",
+    "auth/weak-password": "Password must be at least 6 characters",
+    "auth/invalid-email": "Enter a valid email address",
+    "auth/network-request-failed": "No internet connection",
+    "auth/too-many-requests": "Too many attempts. Try again later",
+    "auth/configuration-not-found": "Turn on Email/Password in Firebase Authentication first"
+  };
+  return m[c] || ("Could not sign in (" + c + ")");
+}
+function loginError(msg){
+  var e = document.getElementById("loginError");
+  e.textContent = msg || ""; e.classList.toggle("show", !!msg);
+}
+function doAuth(create){
+  if(!C) return;
+  var em = document.getElementById("loginEmail").value.trim();
+  var pw = document.getElementById("loginPass").value;
+  loginError("");
+  if(!em || !pw){ loginError("Enter email and password"); return; }
+  var fn = create ? C.AU.createUserWithEmailAndPassword : C.AU.signInWithEmailAndPassword;
+  fn(C.auth, em, pw).catch(function(x){ loginError(loginMsg(x.code)); });
+}
+function resetPassword(){
+  var em = document.getElementById("loginEmail").value.trim();
+  loginError("");
+  if(!em){ loginError("Enter your email first"); return; }
+  C.AU.sendPasswordResetEmail(C.auth, em).then(function(){ toast("Password reset email sent."); })
+    .catch(function(x){ loginError(loginMsg(x.code)); });
+}
+function showLogin(show){
+  document.getElementById("loginOverlay").classList.toggle("show", !!show);
+  if(show){ document.getElementById("loginPass").value = ""; loginError(""); }
+}
+function hideBoot(){ var b = document.getElementById("bootCover"); if(b) b.remove(); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function num(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function fmt(n){
+  n = num(n);
+  return (Math.round(n * 100) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+}
+function todayStr(){
+  var d = new Date();
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate());
+}
+function fmtDate(s){
+  if(!s) return "";
+  var parts = s.split("-");
+  if(parts.length !== 3) return s;
+  var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return parseInt(parts[2],10) + " " + (months[parseInt(parts[1],10)-1] || "") + " " + parts[0];
+}
+function statusOf(m){
+  var q = Math.round(num(m.qty) * 100) / 100;
+  if(q <= 0) return "out";
+  if(num(m.min) > 0 && q <= num(m.min)) return "low";
+  return "ok";
+}
+function statusBadge(m){
+  var s = statusOf(m);
+  if(s === "out") return '<span class="badge out">Out of Stock</span>';
+  if(s === "low") return '<span class="badge low">Low Stock</span>';
+  return '<span class="badge ok">In Stock</span>';
+}
+function byName(a,b){ return String(a.name).localeCompare(String(b.name)); }
+function findMat(id){
+  for(var i=0;i<data.materials.length;i++) if(data.materials[i].id === id) return data.materials[i];
+  return null;
+}
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2800);
+}
+
+/* ---------------- Navigation ---------------- */
+var PAGES = [
+  { id:"dashboard", label:"Dashboard", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>' },
+  { id:"add", label:"Add Material", short:"Add", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>' },
+  { id:"stockin", label:"Stock In", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 9.5l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>' },
+  { id:"stockout", label:"Stock Out", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>' },
+  { id:"report", label:"Report", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg>' }
+];
+var currentPage = "dashboard";
+function buildNav(){
+  document.getElementById("topNav").innerHTML = PAGES.map(function(p){
+    return '<button data-goto="' + p.id + '" class="' + (p.id===currentPage?"active":"") + '">' + p.label + '</button>';
+  }).join("");
+  document.getElementById("bottomNav").innerHTML = PAGES.map(function(p){
+    return '<button data-goto="' + p.id + '" class="' + (p.id===currentPage?"active":"") + '">' + p.icon + '<span>' + (p.short || p.label) + '</span></button>';
+  }).join("");
+}
+function showPage(id){
+  currentPage = id;
+  PAGES.forEach(function(p){
+    document.getElementById("page-" + p.id).classList.toggle("active", p.id === id);
+  });
+  buildNav();
+  window.scrollTo(0,0);
+  renderAll();
+}
+
+/* ---------------- Shared bits ---------------- */
+var BOX_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>';
+function thumbHtml(m){
+  if(m.photo) return '<img class="thumb" src="' + m.photo + '" alt="" />';
+  return '<span class="thumb thumb-ph">' + BOX_ICON + '</span>';
+}
+function matMeta(m){
+  var bits = [];
+  if(m.category) bits.push(esc(m.category));
+  if(m.store) bits.push("📍 " + esc(m.store));
+  bits.push("Min: " + fmt(m.min) + " " + esc(m.unit));
+  return bits.join(" · ");
+}
+function matRowHtml(m){
+  return '<button class="mat-row" data-action="view" data-id="' + m.id + '">' +
+    thumbHtml(m) +
+    '<span class="mat-main"><span class="mat-name">' + esc(m.name) + '</span>' +
+    '<span class="mat-meta" style="display:block">' + matMeta(m) + '</span></span>' +
+    '<span class="mat-qty"><span class="q">' + fmt(m.qty) + '</span> <span class="u">' + esc(m.unit) + '</span><br/>' +
+    statusBadge(m) + '</span></button>';
+}
+function emptyStateHtml(title, msg, btnLabel){
+  return '<div class="card empty"><div class="big">📦</div><h3>' + title + '</h3><p>' + msg + '</p>' +
+    (btnLabel ? '<button class="btn primary" data-goto="add">+ ' + btnLabel + '</button>' : '') + '</div>';
+}
+function downloadBlob(filename, content, type){
+  var blob = new Blob([content], { type: type });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+}
+function csvCell(v){
+  var s = String(v == null ? "" : v);
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function downloadCsv(filename, rows){
+  var csv = "﻿" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
+  downloadBlob(filename, csv, "text/csv;charset=utf-8");
+}
+function lowOutList(){
+  return data.materials.filter(function(m){ return statusOf(m) !== "ok"; }).sort(byName);
+}
+function downloadLowOut(){
+  var list = lowOutList();
+  if(!list.length){ toast("Good news — nothing is low or out of stock."); return; }
+  var rows = [["Material","Category","Store","Stock","Unit","Minimum Level","Status"]];
+  list.forEach(function(m){
+    rows.push([m.name, m.category || "", m.store || "", fmt(m.qty), m.unit, fmt(m.min),
+      statusOf(m) === "out" ? "Out of Stock" : "Low Stock"]);
+  });
+  downloadCsv("low-and-out-of-stock.csv", rows);
+  toast("Downloaded low / out of stock list.");
+}
+
+/* ---------------- Dashboard ---------------- */
+function renderDashboard(){
+  var mats = data.materials.slice().sort(byName);
+  var inHand = mats.filter(function(m){ return num(m.qty) > 0; });
+  var out = mats.filter(function(m){ return statusOf(m) === "out"; });
+  var low = mats.filter(function(m){ return statusOf(m) === "low"; });
+
+  document.getElementById("dashStats").innerHTML =
+    '<div class="stat s-all"><div class="num">' + mats.length + '</div><div class="lbl">Total Materials</div></div>' +
+    '<div class="stat s-in"><div class="num">' + inHand.length + '</div><div class="lbl">Stock in Hand</div></div>' +
+    '<div class="stat s-low"><div class="num">' + low.length + '</div><div class="lbl">Low Stock</div></div>' +
+    '<div class="stat s-out"><div class="num">' + out.length + '</div><div class="lbl">Out of Stock</div></div>';
+
+  var body = document.getElementById("dashBody");
+  if(!mats.length){
+    body.innerHTML = emptyStateHtml("No materials yet",
+      "Welcome! Add your first material with its photo and location photo, then track Stock In and Stock Out from here.",
+      "Add First Material");
+    return;
+  }
+
+  var html = "";
+  var alerts = out.concat(low);
+  if(alerts.length){
+    html += '<div class="card"><h2>⚠️ Needs Attention (' + alerts.length + ')</h2>' +
+      alerts.map(matRowHtml).join("") + '</div>';
+  } else {
+    html += '<div class="card"><h2>✅ Stock Looks Good</h2>' +
+      '<p style="margin:0;color:var(--muted)">Nothing is low or out of stock right now.</p></div>';
+  }
+
+  var q = dashSearch.trim().toLowerCase();
+  var shown = q ? mats.filter(function(m){
+    return (m.name + " " + (m.category||"") + " " + (m.store||"")).toLowerCase().indexOf(q) !== -1;
+  }) : mats;
+
+  html += '<div class="card"><h2>Stock in Hand — All Materials (' + mats.length + ')</h2>' +
+    '<div class="toolbar"><div class="search"><input type="search" aria-label="Search materials" id="dashSearch" placeholder="🔍 Search material, category, store…" value="' + esc(dashSearch) + '" /></div></div>' +
+    (shown.length ? shown.map(matRowHtml).join("")
+                  : '<p style="color:var(--muted);margin:6px 0">No material matches your search.</p>') +
+    '</div>';
+  body.innerHTML = html;
+
+  var s = document.getElementById("dashSearch");
+  s.addEventListener("input", function(){
+    dashSearch = s.value;
+    var pos = s.selectionStart;
+    renderDashboard();
+    var s2 = document.getElementById("dashSearch");
+    s2.focus(); try{ s2.setSelectionRange(pos, pos); }catch(e){}
+  });
+}
+
+/* ---------------- Add / Edit material ---------------- */
+function setPhotoPreview(which){
+  var img = document.getElementById(which === "photo" ? "prev-photo" : "prev-loc");
+  var rm = document.getElementById(which === "photo" ? "rm-photo" : "rm-loc");
+  var val = formPhotos[which];
+  if(val){ img.src = val; img.style.display = "block"; rm.style.display = "inline-flex"; }
+  else { img.removeAttribute("src"); img.style.display = "none"; rm.style.display = "none"; }
+}
+function resetAddForm(){
+  editingId = null;
+  formPhotos = { photo: null, locPhoto: null };
+  ["f-name","f-category","f-qty","f-min","f-store","f-price","f-photo","f-loc"].forEach(function(id){
+    document.getElementById(id).value = "";
+  });
+  document.getElementById("f-unit").value = "Pcs";
+  document.getElementById("addTitle").textContent = "Add Material";
+  document.getElementById("addSave").textContent = "Save Material";
+  document.getElementById("addCancel").style.display = "none";
+  document.getElementById("addError").classList.remove("show");
+  setPhotoPreview("photo"); setPhotoPreview("locPhoto");
+}
+function startEdit(id){
+  var m = findMat(id);
+  if(!m) return;
+  editingId = id;
+  formPhotos = { photo: m.photo || null, locPhoto: m.locPhoto || null };
+  document.getElementById("f-name").value = m.name || "";
+  document.getElementById("f-category").value = m.category || "";
+  document.getElementById("f-unit").value = m.unit || "Pcs";
+  document.getElementById("f-qty").value = m.qty;
+  document.getElementById("f-min").value = m.min;
+  document.getElementById("f-store").value = m.store || "";
+  document.getElementById("f-price").value = (m.price === "" || m.price == null) ? "" : m.price;
+  document.getElementById("f-photo").value = "";
+  document.getElementById("f-loc").value = "";
+  document.getElementById("addTitle").textContent = "Edit Material";
+  document.getElementById("addSave").textContent = "Save Changes";
+  document.getElementById("addCancel").style.display = "inline-flex";
+  document.getElementById("addError").classList.remove("show");
+  setPhotoPreview("photo"); setPhotoPreview("locPhoto");
+  closeDetail();
+  showPage("add");
+}
+function downscaleImage(file, cb){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var max = 640;
+      var w = img.width, h = img.height;
+      if(w > max || h > max){
+        var scale = max / Math.max(w, h);
+        w = Math.round(w * scale); h = Math.round(h * scale);
+      }
+      var canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      cb(canvas.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = function(){ toast("Could not read that photo."); };
+    img.src = reader.result;
+  };
+  reader.onerror = function(){ toast("Could not read that photo."); };
+  reader.readAsDataURL(file);
+}
+function wirePhotoInput(inputId, which){
+  document.getElementById(inputId).addEventListener("change", function(e){
+    var file = e.target.files && e.target.files[0];
+    if(!file) return;
+    downscaleImage(file, function(dataUrl){
+      formPhotos[which] = dataUrl;
+      setPhotoPreview(which);
+    });
+  });
+}
+wirePhotoInput("f-photo", "photo");
+wirePhotoInput("f-loc", "locPhoto");
+document.getElementById("rm-photo").addEventListener("click", function(){
+  formPhotos.photo = null; document.getElementById("f-photo").value = ""; setPhotoPreview("photo");
+});
+document.getElementById("rm-loc").addEventListener("click", function(){
+  formPhotos.locPhoto = null; document.getElementById("f-loc").value = ""; setPhotoPreview("locPhoto");
+});
+document.getElementById("addCancel").addEventListener("click", function(){
+  resetAddForm(); showPage("dashboard");
+});
+document.getElementById("addForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var name = document.getElementById("f-name").value.trim();
+  var err = document.getElementById("addError");
+  if(!name){
+    err.textContent = "Please enter the material name.";
+    err.classList.add("show");
+    document.getElementById("f-name").focus();
+    return;
+  }
+  err.classList.remove("show");
+  var priceRaw = document.getElementById("f-price").value.trim();
+  var fields = {
+    name: name,
+    category: document.getElementById("f-category").value.trim(),
+    unit: document.getElementById("f-unit").value,
+    qty: Math.max(0, num(document.getElementById("f-qty").value)),
+    min: Math.max(0, num(document.getElementById("f-min").value)),
+    store: document.getElementById("f-store").value.trim(),
+    price: priceRaw === "" ? "" : Math.max(0, num(priceRaw)),
+    photo: formPhotos.photo,
+    locPhoto: formPhotos.locPhoto
+  };
+  if(editingId){
+    var m = findMat(editingId);
+    if(m){ for(var k in fields) m[k] = fields[k]; }
+    if(m && !putMaterial(m)) return;
+    toast("Material updated: " + name);
+  } else {
+    fields.id = uid();
+    fields.createdAt = Date.now();
+    data.materials.push(fields);
+    if(!putMaterial(fields)){ data.materials.pop(); return; }
+    toast("Material added: " + name);
+  }
+  resetAddForm();
+  showPage("dashboard");
+});
+
+/* ---------------- Stock In / Out ---------------- */
+function materialOptions(selectedId){
+  return data.materials.slice().sort(byName).map(function(m){
+    return '<option value="' + m.id + '"' + (m.id === selectedId ? " selected" : "") + '>' +
+      esc(m.name) + ' — stock: ' + fmt(m.qty) + ' ' + esc(m.unit) + '</option>';
+  }).join("");
+}
+function recentHistory(type, limit){
+  return data.history.filter(function(h){ return h.type === type; })
+    .sort(function(a,b){ return (b.date + b.ts) < (a.date + a.ts) ? -1 : 1; })
+    .slice(0, limit);
+}
+function histRowHtml(h){
+  var isIn = h.type === "in";
+  return '<div class="hist-row"><div class="hist-main">' +
+    '<div style="font-weight:750">' + esc(h.materialName) + ' ' +
+    '<span class="badge ' + (isIn ? "in" : "outb") + '">' + (isIn ? "Stock In" : "Stock Out") + '</span></div>' +
+    '<div class="mat-meta">' + fmtDate(h.date) + ' · ' +
+    (isIn ? "Supplier: " : "Issued to: ") + esc(h.party || "—") + '</div></div>' +
+    '<div class="hist-qty ' + h.type + '">' + (isIn ? "+" : "−") + fmt(h.qty) +
+    ' <span style="font-size:12px;color:var(--muted)">' + esc(h.unit || "") + '</span></div></div>';
+}
+function renderStockPage(type){
+  var isIn = type === "in";
+  var body = document.getElementById(isIn ? "stockinBody" : "stockoutBody");
+  if(!data.materials.length){
+    body.innerHTML = emptyStateHtml("No materials yet",
+      "Add a material first, then you can record Stock " + (isIn ? "In" : "Out") + " for it.",
+      "Add Material");
+    return;
+  }
+  var recent = recentHistory(type, 8);
+  body.innerHTML =
+    '<div class="card"><div class="form-error" id="' + type + 'Error"></div>' +
+    '<form id="' + type + 'Form" novalidate><div class="form-grid">' +
+      '<label class="field full">Select Material *' +
+        '<select aria-label="Select Material" id="' + type + '-material">' + materialOptions() + '</select>' +
+        '<span class="stock-note" id="' + type + 'StockNote"></span></label>' +
+      '<label class="field">Quantity *' +
+        '<input aria-label="Quantity" id="' + type + '-qty" type="number" min="0" step="any" inputmode="decimal" placeholder="0" /></label>' +
+      '<label class="field">' + (isIn ? "Supplier" : "Issued To") + ' *' +
+        '<input aria-label="' + (isIn ? "Supplier" : "Issued To") + '" id="' + type + '-party" type="text" placeholder="' +
+        (isIn ? "Supplier name" : "Who was it given to?") + '" autocomplete="off" /></label>' +
+      '<label class="field">Date' +
+        '<input aria-label="Date" id="' + type + '-date" type="date" value="' + todayStr() + '" /></label>' +
+    '</div>' +
+    '<button type="submit" class="btn ' + (isIn ? "green" : "dark") + ' block" style="margin-top:16px">' +
+    (isIn ? "Save Stock In" : "Save Stock Out") + '</button></form></div>' +
+    '<div class="card"><h2>Recent Stock ' + (isIn ? "In" : "Out") + '</h2>' +
+    (recent.length ? recent.map(histRowHtml).join("")
+                   : '<p style="color:var(--muted);margin:4px 0">No entries yet.</p>') +
+    '</div>';
+
+  function updateNote(){
+    var m = findMat(document.getElementById(type + "-material").value);
+    document.getElementById(type + "StockNote").textContent = m
+      ? "Current stock: " + fmt(m.qty) + " " + m.unit + (m.store ? " · 📍 " + m.store : "")
+      : "";
+  }
+  document.getElementById(type + "-material").addEventListener("change", updateNote);
+  updateNote();
+
+  document.getElementById(type + "Form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var err = document.getElementById(type + "Error");
+    function fail(msg){ err.textContent = msg; err.classList.add("show"); }
+    var m = findMat(document.getElementById(type + "-material").value);
+    var qty = num(document.getElementById(type + "-qty").value);
+    var party = document.getElementById(type + "-party").value.trim();
+    var date = document.getElementById(type + "-date").value || todayStr();
+    if(!m) return fail("Please select a material.");
+    if(qty <= 0) return fail("Please enter a quantity more than 0.");
+    if(!party) return fail(isIn ? "Please enter the supplier name." : "Please enter who it was issued to.");
+    if(!isIn && qty > num(m.qty)){
+      return fail("Not enough stock. Only " + fmt(m.qty) + " " + m.unit + " available for " + m.name + ".");
+    }
+    err.classList.remove("show");
+    m.qty = Math.round((num(m.qty) + (isIn ? qty : -qty)) * 100) / 100;
+    var entry = {
+      id: uid(), type: type, materialId: m.id, materialName: m.name,
+      qty: qty, unit: m.unit, party: party, date: date, ts: Date.now()
+    };
+    data.history.push(entry);
+    if(!commitMove(m, isIn, qty, entry)) return;
+    toast(isIn ? ("Stock In saved: +" + fmt(qty) + " " + m.unit + " " + m.name)
+               : ("Stock Out saved: −" + fmt(qty) + " " + m.unit + " " + m.name));
+    showPage("dashboard");
+  });
+}
+
+/* ---------------- Report ---------------- */
+function renderReport(){
+  var body = document.getElementById("reportBody");
+  var mats = data.materials.slice().sort(byName);
+  if(!mats.length && !data.history.length){
+    body.innerHTML = emptyStateHtml("Nothing to report yet",
+      "Add materials and record Stock In / Stock Out — the full report will appear here.",
+      "Add Material");
+    return;
+  }
+  var totalQty = mats.reduce(function(s,m){ return s + num(m.qty); }, 0);
+  var totalValue = mats.reduce(function(s,m){
+    return s + (m.price === "" || m.price == null ? 0 : num(m.qty) * num(m.price));
+  }, 0);
+  var out = mats.filter(function(m){ return statusOf(m) === "out"; }).length;
+  var low = mats.filter(function(m){ return statusOf(m) === "low"; }).length;
+
+  var q = repSearch.trim().toLowerCase();
+  var shown = mats.filter(function(m){
+    if(repStatus !== "all" && statusOf(m) !== repStatus) return false;
+    if(q && (m.name + " " + (m.category||"") + " " + (m.store||"")).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  var hist = data.history.slice()
+    .sort(function(a,b){ return (b.date + b.ts) < (a.date + a.ts) ? -1 : 1; })
+    .filter(function(h){
+      if(histType !== "all" && h.type !== histType) return false;
+      if(q && (h.materialName + " " + (h.party||"")).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+  var rowsHtml = shown.map(function(m){
+    var value = (m.price === "" || m.price == null) ? "—" : fmt(num(m.qty) * num(m.price));
+    var price = (m.price === "" || m.price == null) ? "—" : fmt(m.price);
+    return '<div class="rep-row">' + thumbHtml(m) +
+      '<div class="rep-cells"><div class="mat-name">' + esc(m.name) + '</div>' +
+      '<div class="rep-line2">' + esc(m.category || "—") + (m.store ? " · 📍 " + esc(m.store) : "") + '</div>' +
+      '<div class="rep-line2">Stock: <b>' + fmt(m.qty) + " " + esc(m.unit) + '</b> · Min: ' + fmt(m.min) +
+      ' · Price: ' + price + ' · Value: ' + value + '</div>' +
+      '<div style="margin-top:4px">' + statusBadge(m) + '</div></div>' +
+      '<div class="rep-actions">' +
+        '<button class="btn" data-action="view" data-id="' + m.id + '">View</button>' +
+        '<button class="btn" data-action="edit" data-id="' + m.id + '">Edit</button>' +
+        '<button class="btn" data-action="delete" data-id="' + m.id + '" style="color:var(--red)">Delete</button>' +
+      '</div></div>';
+  }).join("");
+
+  body.innerHTML =
+    '<div class="card"><div class="totals">' +
+      '<span>Materials: <b>' + mats.length + '</b></span>' +
+      '<span>Total Stock: <b>' + fmt(totalQty) + '</b></span>' +
+      '<span>Stock Value: <b>' + fmt(totalValue) + '</b></span>' +
+      '<span>Low: <b style="color:var(--amber)">' + low + '</b></span>' +
+      '<span>Out: <b style="color:var(--red)">' + out + '</b></span>' +
+    '</div></div>' +
+
+    '<div class="toolbar">' +
+      '<div class="search"><input type="search" aria-label="Search report" id="repSearch" placeholder="🔍 Search material, supplier, issued to…" value="' + esc(repSearch) + '" /></div>' +
+      '<select id="repStatus" aria-label="Filter by status">' +
+        '<option value="all"' + (repStatus==="all"?" selected":"") + '>All Status</option>' +
+        '<option value="ok"' + (repStatus==="ok"?" selected":"") + '>In Stock</option>' +
+        '<option value="low"' + (repStatus==="low"?" selected":"") + '>Low Stock</option>' +
+        '<option value="out"' + (repStatus==="out"?" selected":"") + '>Out of Stock</option>' +
+      '</select>' +
+    '</div>' +
+
+    '<div class="card"><h2>All Materials (' + shown.length + ')</h2>' +
+      (shown.length ? rowsHtml : '<p style="color:var(--muted);margin:4px 0">No material matches.</p>') +
+      '<div class="btn-row" style="margin-top:14px">' +
+        '<button class="btn" data-action="dl-materials">⬇ Materials CSV</button>' +
+        '<button class="btn" data-action="dl-lowout">⬇ Low / Out CSV</button>' +
+        '<button class="btn" data-action="dl-history">⬇ History CSV</button>' +
+      '</div></div>' +
+
+    '<div class="card"><h2>Stock In / Out History (' + hist.length + ')</h2>' +
+      '<div class="toolbar"><select id="histType" aria-label="Filter history">' +
+        '<option value="all"' + (histType==="all"?" selected":"") + '>All</option>' +
+        '<option value="in"' + (histType==="in"?" selected":"") + '>Stock In only</option>' +
+        '<option value="out"' + (histType==="out"?" selected":"") + '>Stock Out only</option>' +
+      '</select></div>' +
+      (hist.length ? hist.map(histRowHtml).join("")
+                   : '<p style="color:var(--muted);margin:4px 0">No history matches.</p>') +
+    '</div>' +
+
+    '<div class="card"><h2>Backup</h2>' +
+      '<p style="color:var(--muted);margin:0 0 12px">' + (CONFIGURED
+        ? 'Your data syncs live with your cloud account. Download a backup file for an extra copy.'
+        : 'Data is saved only on this device/browser. Download a backup file to keep a copy or move data to another phone.') + '</p>' +
+      '<div class="btn-row">' +
+        '<button class="btn" data-action="dl-backup">⬇ Download Backup</button>' +
+        '<label class="btn" style="cursor:pointer">⬆ Restore Backup' +
+          '<input type="file" id="restoreFile" accept=".json,application/json" style="display:none" /></label>' +
+      '</div></div>' +
+    (U ? '<div class="card"><h2>Account</h2><p style="color:var(--muted);margin:0 0 12px">☁ Syncing live · ' + esc(U.email) + '</p>' +
+         '<button class="btn" data-action="signout">Sign out</button></div>' : '');
+
+  var s = document.getElementById("repSearch");
+  s.addEventListener("input", function(){
+    repSearch = s.value;
+    var pos = s.selectionStart;
+    renderReport();
+    var s2 = document.getElementById("repSearch");
+    s2.focus(); try{ s2.setSelectionRange(pos, pos); }catch(e){}
+  });
+  document.getElementById("repStatus").addEventListener("change", function(e){
+    repStatus = e.target.value; renderReport();
+  });
+  document.getElementById("histType").addEventListener("change", function(e){
+    histType = e.target.value; renderReport();
+  });
+  document.getElementById("restoreFile").addEventListener("change", function(e){
+    var file = e.target.files && e.target.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var d = JSON.parse(reader.result);
+        if(!d || !Array.isArray(d.materials) || !Array.isArray(d.history)) throw new Error("bad");
+        askConfirm("Restore backup?",
+          "This will replace all current data (" + data.materials.length + " materials) with the backup (" +
+          d.materials.length + " materials).",
+          function(){
+            applyRestore(d);
+          });
+      }catch(err){ toast("That file is not a valid Machinery backup."); }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+}
+function downloadMaterialsCsv(){
+  var rows = [["Material","Category","Store","Stock","Unit","Minimum Level","Price","Value","Status"]];
+  data.materials.slice().sort(byName).forEach(function(m){
+    var hasPrice = !(m.price === "" || m.price == null);
+    rows.push([m.name, m.category || "", m.store || "", fmt(m.qty), m.unit, fmt(m.min),
+      hasPrice ? fmt(m.price) : "", hasPrice ? fmt(num(m.qty) * num(m.price)) : "",
+      statusOf(m) === "out" ? "Out of Stock" : statusOf(m) === "low" ? "Low Stock" : "In Stock"]);
+  });
+  downloadCsv("machinery-materials-report.csv", rows);
+  toast("Downloaded materials report.");
+}
+function downloadHistoryCsv(){
+  var rows = [["Date","Material","Type","Quantity","Unit","Supplier / Issued To"]];
+  data.history.slice()
+    .sort(function(a,b){ return (a.date + a.ts) < (b.date + b.ts) ? -1 : 1; })
+    .forEach(function(h){
+      rows.push([h.date, h.materialName, h.type === "in" ? "Stock In" : "Stock Out",
+        fmt(h.qty), h.unit || "", h.party || ""]);
+    });
+  downloadCsv("machinery-stock-history.csv", rows);
+  toast("Downloaded stock history.");
+}
+
+/* ---------------- Detail sheet ---------------- */
+function openDetail(id){
+  var m = findMat(id);
+  if(!m) return;
+  var hasPrice = !(m.price === "" || m.price == null);
+  function photoFig(src, label){
+    return '<figure>' + (src
+      ? '<img src="' + src + '" alt="' + label + ' of ' + esc(m.name) + '" />'
+      : '<div class="no-photo">No ' + label.toLowerCase() + '</div>') +
+      '<figcaption>' + label + '</figcaption></figure>';
+  }
+  document.getElementById("detailSheet").innerHTML =
+    '<h2>' + esc(m.name) + '</h2>' +
+    '<p class="sub">' + esc(m.category || "No category") + (m.store ? " · 📍 " + esc(m.store) : "") +
+    ' &nbsp;' + statusBadge(m) + '</p>' +
+    '<div class="detail-grid">' +
+      '<div class="d"><div class="k">Stock in Hand</div><div class="v">' + fmt(m.qty) + " " + esc(m.unit) + '</div></div>' +
+      '<div class="d"><div class="k">Minimum Level</div><div class="v">' + fmt(m.min) + " " + esc(m.unit) + '</div></div>' +
+      '<div class="d"><div class="k">Store</div><div class="v">' + esc(m.store || "—") + '</div></div>' +
+      '<div class="d"><div class="k">Price</div><div class="v">' + (hasPrice ? fmt(m.price) : "—") + '</div></div>' +
+    '</div>' +
+    '<div class="detail-photos">' + photoFig(m.photo, "Material Photo") + photoFig(m.locPhoto, "Location Photo") + '</div>' +
+    '<div class="btn-row">' +
+      '<button class="btn green" data-action="goto-in" data-id="' + m.id + '" style="flex:1">Stock In</button>' +
+      '<button class="btn dark" data-action="goto-out" data-id="' + m.id + '" style="flex:1">Stock Out</button>' +
+    '</div>' +
+    '<div class="btn-row" style="margin-top:9px">' +
+      '<button class="btn" data-action="edit" data-id="' + m.id + '" style="flex:1">Edit</button>' +
+      '<button class="btn" data-action="delete" data-id="' + m.id + '" style="flex:1;color:var(--red)">Delete</button>' +
+      '<button class="btn" data-action="close-detail" style="flex:1">Close</button>' +
+    '</div>';
+  document.getElementById("detailOverlay").classList.add("show");
+}
+function closeDetail(){ document.getElementById("detailOverlay").classList.remove("show"); }
+document.getElementById("detailOverlay").addEventListener("click", function(e){
+  if(e.target === this) closeDetail();
+});
+
+/* ---------------- Confirm ---------------- */
+function askConfirm(title, msg, cb){
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmMsg").textContent = msg;
+  confirmCb = cb;
+  document.getElementById("confirmOverlay").classList.add("show");
+}
+document.getElementById("confirmYes").addEventListener("click", function(){
+  document.getElementById("confirmOverlay").classList.remove("show");
+  if(confirmCb) confirmCb();
+  confirmCb = null;
+});
+document.getElementById("confirmNo").addEventListener("click", function(){
+  document.getElementById("confirmOverlay").classList.remove("show");
+  confirmCb = null;
+});
+function deleteMaterial(id){
+  var m = findMat(id);
+  if(!m) return;
+  askConfirm("Delete material?",
+    '"' + m.name + '" will be removed. Its past Stock In / Out history will stay in the report.',
+    function(){
+      data.materials = data.materials.filter(function(x){ return x.id !== id; });
+      if(removeMaterial(id)) toast("Deleted: " + m.name);
+      closeDetail();
+      renderAll();
+    });
+}
+
+/* ---------------- Global clicks ---------------- */
+document.addEventListener("click", function(e){
+  var goto = e.target.closest("[data-goto]");
+  if(goto){
+    var page = goto.getAttribute("data-goto");
+    if(page === "add" && editingId) resetAddForm();
+    showPage(page);
+    return;
+  }
+  var el = e.target.closest("[data-action]");
+  if(!el) return;
+  var action = el.getAttribute("data-action");
+  var id = el.getAttribute("data-id");
+  if(action === "view") openDetail(id);
+  else if(action === "edit") startEdit(id);
+  else if(action === "delete") deleteMaterial(id);
+  else if(action === "signout") askConfirm("Sign out?", "You will need to sign in again on this device.", function(){ C.AU.signOut(C.auth); });
+  else if(action === "close-detail") closeDetail();
+  else if(action === "dl-lowout") downloadLowOut();
+  else if(action === "dl-materials") downloadMaterialsCsv();
+  else if(action === "dl-history") downloadHistoryCsv();
+  else if(action === "dl-backup"){
+    downloadBlob("machinery-backup.json", JSON.stringify(data, null, 2), "application/json");
+    toast("Backup downloaded.");
+  }
+  else if(action === "goto-in" || action === "goto-out"){
+    closeDetail();
+    var type = action === "goto-in" ? "in" : "out";
+    showPage(type === "in" ? "stockin" : "stockout");
+    var sel = document.getElementById(type + "-material");
+    if(sel){ sel.value = id; sel.dispatchEvent(new Event("change")); }
+  }
+});
+
+/* ---------------- Render all / init ---------------- */
+function renderAll(){
+  renderDashboard();
+  renderStockPage("in");
+  renderStockPage("out");
+  renderReport();
+}
+document.getElementById("loginGo").addEventListener("click", function(){ doAuth(false); });
+document.getElementById("loginNew").addEventListener("click", function(){ doAuth(true); });
+document.getElementById("loginReset").addEventListener("click", resetPassword);
+["loginEmail","loginPass"].forEach(function(id){
+  document.getElementById(id).addEventListener("keydown", function(e){ if(e.key === "Enter") doAuth(false); });
+});
+document.getElementById("appNote").innerHTML = CONFIGURED
+  ? "<b>Synced:</b> your stock is saved in the cloud and updates on every device signed in to your account. Use <b>Report → Download Backup</b> for an extra copy."
+  : "<b>Note:</b> Firebase is not set up yet, so data is saved <b>only on this device/browser</b>. Use <b>Report → Download Backup</b> to keep a copy.";
+
+buildNav();
+if(CONFIGURED){
+  var cover = document.createElement("div");
+  cover.id = "bootCover";
+  cover.style.cssText = "position:fixed;inset:0;background:var(--bg);z-index:59;display:grid;place-items:center;font-weight:700;color:var(--muted)";
+  cover.textContent = "Loading…";
+  document.body.appendChild(cover);
+  initCloud().then(function(ok){
+    if(!ok){
+      data = loadData(); hideBoot(); renderAll();
+      toast("Cloud sync is unavailable right now. Working on this device only.");
+      return;
+    }
+    C.AU.onAuthStateChanged(C.auth, function(u){
+      unsubs.forEach(function(f){ f(); }); unsubs = [];
+      U = u; localChecked = false;
+      data = { materials: [], history: [] };
+      if(u) startSync();
+      showLogin(!u); hideBoot(); renderAll();
+    });
+  });
+}
+renderAll();
+</script>
+</body>
+</html>
