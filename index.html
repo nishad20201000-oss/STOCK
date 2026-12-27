@@ -180,12 +180,13 @@
       <div class="stat s-low"><div class="num" id="st-low">0</div><div class="lbl">Low stock</div></div>
       <div class="stat s-out"><div class="num" id="st-out">0</div><div class="lbl">Out of stock</div></div>
     </div>
-    <input class="search" id="searchBox" type="search" placeholder="🔍 Search name / location…" />
+    <input class="search" id="searchBox" type="search" placeholder="🔍 Search name / category / location…" />
     <div class="chips" id="filterChips">
       <button class="chip on" data-filter="all">All</button>
       <button class="chip" data-filter="low">Low</button>
       <button class="chip" data-filter="out">Out</button>
     </div>
+    <div class="chips" id="catChips" style="display:none"></div>
     <div id="matList"></div>
   </section>
 
@@ -198,6 +199,8 @@
         <label class="field">Unit<input id="f-unit" type="text" list="unitList" placeholder="kg, pcs, m…" /></label>
         <label class="field" id="f-qty-wrap">Opening qty<input id="f-qty" type="number" inputmode="decimal" min="0" step="any" value="0" /></label>
       </div>
+      <label class="field">Category<input id="f-category" type="text" list="catList" autocomplete="off" placeholder="Type category name" /></label>
+      <datalist id="catList"></datalist>
       <datalist id="unitList"><option>pcs</option><option>kg</option><option>g</option><option>m</option><option>ft</option><option>l</option><option>box</option><option>bag</option><option>roll</option><option>sheet</option></datalist>
       <div class="grid2">
         <label class="field">Low-stock level<input id="f-min" type="number" inputmode="decimal" min="0" step="any" value="0" /></label>
@@ -334,7 +337,7 @@ const BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
 const $ = (id) => document.getElementById(id);
 let C = null, U = null, unsubs = [];
 let materials = [], moves = [];
-let filter = "all", query = "", histFilter = "all", histQuery = "";
+let filter = "all", catFilter = "all", query = "", histFilter = "all", histQuery = "";
 let moveType = "in", editingId = null, saving = false, confirmCb = null, currentPage = "stock";
 const slots = { photo: blankSlot(), loc: blankSlot() };
 
@@ -417,7 +420,7 @@ function doReset(){
    may leave. No visible back button is added. */
 let navStack = [], navGuard = false, navSuppress = false, navRestoring = false;
 let navPending = null, navQueued = false, navCloseCamera = null;
-const NAV_FIELDS = ["f-name","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note"];
+const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note"];
 function navSnapshot(){
   return {
     page: currentPage,
@@ -548,16 +551,29 @@ function showPage(p, navMode){
 
 /* ---------- Render ---------- */
 function renderAll(){ renderStock(); renderMoveSelect(); renderHistory(); renderMore(); }
+function categoryList(){
+  const seen = new Map();
+  materials.forEach(m => { const c = String(m.category || "").trim(); if(c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
 function renderStock(){
   let ok = 0, low = 0, out = 0;
   materials.forEach(m => { const s = status(m); if(s === "ok") ok++; else if(s === "low") low++; else out++; });
   $("st-all").textContent = materials.length; $("st-ok").textContent = ok; $("st-low").textContent = low; $("st-out").textContent = out;
+  const cats = categoryList();
+  if(catFilter !== "all" && !cats.some(c => c.toLowerCase() === catFilter)) catFilter = "all";
+  $("catList").innerHTML = cats.map(c => `<option value="${esc(c)}"></option>`).join("");
+  const catRow = $("catChips");
+  catRow.style.display = cats.length ? "" : "none";
+  catRow.innerHTML = `<button class="chip${catFilter === "all" ? " on" : ""}" data-cat="all">All Categories</button>` +
+    cats.map(c => `<button class="chip${catFilter === c.toLowerCase() ? " on" : ""}" data-cat="${esc(c.toLowerCase())}">${esc(c)}</button>`).join("");
   const q = query.toLowerCase();
   const list = materials.filter(m => {
     const s = status(m);
     if(filter === "low" && s !== "low") return false;
     if(filter === "out" && s !== "out") return false;
-    return !q || (String(m.name) + " " + String(m.loc || "")).toLowerCase().includes(q);
+    if(catFilter !== "all" && String(m.category || "").trim().toLowerCase() !== catFilter) return false;
+    return !q || (String(m.name) + " " + String(m.category || "") + " " + String(m.loc || "")).toLowerCase().includes(q);
   });
   if(!list.length){
     $("matList").innerHTML = '<div class="empty">' + (materials.length ? "Nothing found" : "No materials yet. Tap <b>Add</b> to add one.") + "</div>";
@@ -568,7 +584,7 @@ function renderStock(){
     const badge = s === "out" ? '<span class="badge b-out">Out</span>' : s === "low" ? '<span class="badge b-low">Low</span>' : "";
     return `<div class="mat" data-action="view" data-id="${esc(m.id)}">
       <div class="thumb">${m.photoUrl ? `<img loading="lazy" src="${esc(m.photoUrl)}" alt="">` : "🧱"}</div>
-      <div class="mi"><div class="mn">${esc(m.name)}</div><div class="ml">${m.loc ? "📍 " + esc(m.loc) : "&nbsp;"}</div>${badge}</div>
+      <div class="mi"><div class="mn">${esc(m.name)}</div><div class="ml">${[m.category ? "🏷 " + esc(m.category) : "", m.loc ? "📍 " + esc(m.loc) : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div>${badge}</div>
       <div class="mq"><b>${fmt(m.qty)}</b><small>${esc(m.unit || "")}</small></div>
       <div class="mb"><button class="qb in" data-action="qin" data-id="${esc(m.id)}">＋</button><button class="qb out" data-action="qout" data-id="${esc(m.id)}">－</button></div>
     </div>`;
@@ -610,7 +626,7 @@ function openDetail(id){
     <div style="font-size:30px;font-weight:850">${fmt(m.qty)} <small style="font-size:16px;color:var(--muted)">${esc(m.unit || "")}</small>
       ${s === "out" ? '<span class="badge b-out">Out</span>' : s === "low" ? '<span class="badge b-low">Low</span>' : '<span class="badge b-ok">OK</span>'}</div>
     <div class="dphotos">${ph(m.photoUrl, "Material")}${ph(m.locPhotoUrl, "Location")}</div>
-    <dl class="kv"><dt>Location</dt><dd>${esc(m.loc || "—")}</dd><dt>Low level</dt><dd>${fmt(m.min)} ${esc(m.unit || "")}</dd><dt>Notes</dt><dd>${esc(m.notes || "—")}</dd></dl>
+    <dl class="kv"><dt>Category</dt><dd>${esc(m.category || "—")}</dd><dt>Location</dt><dd>${esc(m.loc || "—")}</dd><dt>Low level</dt><dd>${fmt(m.min)} ${esc(m.unit || "")}</dd><dt>Notes</dt><dd>${esc(m.notes || "—")}</dd></dl>
     <div class="btn-row" style="margin-bottom:10px">
       <button class="btn green" data-action="qin" data-id="${esc(id)}">＋ Stock In</button>
       <button class="btn danger" data-action="qout" data-id="${esc(id)}">－ Stock Out</button></div>
@@ -694,7 +710,7 @@ function clearSlot(name){
 function resetForm(){
   editingId = null;
   $("addTitle").textContent = "Add Material";
-  ["f-name","f-unit","f-loc","f-notes"].forEach(i => $(i).value = "");
+  ["f-name","f-category","f-unit","f-loc","f-notes"].forEach(i => $(i).value = "");
   $("f-qty").value = "0"; $("f-min").value = "0"; $("f-qty-wrap").style.display = "";
   ["photo","loc"].forEach(n => { if(slots[n].preview) URL.revokeObjectURL(slots[n].preview); slots[n] = blankSlot(); renderSlot(n); });
 }
@@ -702,7 +718,7 @@ function startEdit(id){
   const m = materials.find(x => x.id === id); if(!m) return;
   resetForm(); editingId = id;
   $("addTitle").textContent = "Edit Material";
-  $("f-name").value = m.name || ""; $("f-unit").value = m.unit || ""; $("f-loc").value = m.loc || "";
+  $("f-name").value = m.name || ""; $("f-category").value = m.category || ""; $("f-unit").value = m.unit || ""; $("f-loc").value = m.loc || "";
   $("f-notes").value = m.notes || ""; $("f-min").value = m.min || 0; $("f-qty-wrap").style.display = "none";
   slots.photo.oldUrl = m.photoUrl || ""; slots.photo.oldPath = m.photoPath || "";
   slots.loc.oldUrl = m.locPhotoUrl || ""; slots.loc.oldPath = m.locPhotoPath || "";
@@ -714,7 +730,7 @@ async function saveMaterial(){
   const name = $("f-name").value.trim();
   if(!name){ toast("Enter the material name"); return; }
   const F = C.F, S = C.S, id = editingId || uid(), btn = $("saveMat");
-  const data = { name, unit: $("f-unit").value.trim(), min: num($("f-min").value), loc: $("f-loc").value.trim(),
+  const data = { name, category: $("f-category").value.trim(), unit: $("f-unit").value.trim(), min: num($("f-min").value), loc: $("f-loc").value.trim(),
     notes: $("f-notes").value.trim(), updatedAt: Date.now() };
   const toDelete = [];
   saving = true; btn.disabled = true; btn.textContent = "Saving…";
@@ -740,7 +756,9 @@ async function saveMaterial(){
     }
     toDelete.forEach(p => S.deleteObject(S.ref(C.storage, p)).catch(() => {}));
     toast(editingId ? "Updated" : "Material added");
-    resetForm(); showPage("stock", "return");
+    query = ""; $("searchBox").value = ""; filter = "all"; catFilter = "all";
+    document.querySelectorAll("#filterChips .chip").forEach(c => c.classList.toggle("on", c.getAttribute("data-filter") === "all"));
+    resetForm(); showPage("stock", "return"); renderStock();
   }catch(e){
     console.error(e);
     toast("Save failed. Please try again.");
@@ -789,8 +807,8 @@ function download(name, text, type){
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 function matRows(list){
-  return [["Name","Unit","Qty","Low level","Status","Location","Notes"]].concat(
-    list.map(m => [m.name, m.unit, m.qty, m.min, status(m), m.loc, m.notes]));
+  return [["Name","Category","Unit","Qty","Low level","Status","Location","Notes"]].concat(
+    list.map(m => [m.name, m.category || "", m.unit, m.qty, m.min, status(m), m.loc, m.notes]));
 }
 
 /* ---------- Dialogs ---------- */
@@ -806,6 +824,8 @@ document.addEventListener("click", e => {
   if(pg){ editingId = null; showPage(pg.getAttribute("data-page")); return; }
   const fc = e.target.closest("[data-filter]");
   if(fc){ filter = fc.getAttribute("data-filter"); document.querySelectorAll("#filterChips .chip").forEach(c => c.classList.toggle("on", c === fc)); renderStock(); return; }
+  const cc = e.target.closest("[data-cat]");
+  if(cc){ catFilter = cc.getAttribute("data-cat"); renderStock(); return; }
   const hc = e.target.closest("[data-hf]");
   if(hc){ histFilter = hc.getAttribute("data-hf"); document.querySelectorAll("#histChips .chip").forEach(c => c.classList.toggle("on", c === hc)); renderHistory(); return; }
   const sg = e.target.closest("#moveSeg button");
