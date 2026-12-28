@@ -3,7 +3,7 @@
   RAW Material — Stock (Firebase: Login + Firestore + Storage)
   ============================================================
   Firebase config is at the top of the script below ("Firebase Config" search for it).
-  Firestore: users/{uid}/apps/rawMaterial/materials , .../movements , .../buckets , .../bucketItems
+  Firestore: users/{uid}/apps/rawMaterial/materials , .../movements , .../buckets , .../bucketItems , .../bucketMovements
   Storage  : users/{uid}/rawMaterial/materials/... (bucket/item photos are data-URLs in Firestore, like material photos)
 -->
 <html lang="ml">
@@ -178,7 +178,7 @@
   <!-- Stock list -->
   <section class="page active" id="page-stock">
     <div class="stats">
-      <div class="stat s-all"><div class="num" id="st-all">0</div><div class="lbl">Materials</div></div>
+      <div class="stat s-all"><div class="num" id="st-all">0</div><div class="lbl">All items</div></div>
       <div class="stat s-in"><div class="num" id="st-ok">0</div><div class="lbl">In stock</div></div>
       <div class="stat s-low"><div class="num" id="st-low">0</div><div class="lbl">Low stock</div></div>
       <div class="stat s-out"><div class="num" id="st-out">0</div><div class="lbl">Out of stock</div></div>
@@ -255,6 +255,27 @@
         <button class="btn" id="cancelItem" type="button">Cancel</button>
       </div>
     </div>
+  </section>
+
+  <!-- Bucket Item Stock In / Out -->
+  <section class="page" id="page-bucket-move">
+    <h1 class="page-title" id="bucketMoveTitle">Stock In</h1>
+    <div class="card">
+      <div id="bm-cur" class="sub"></div>
+      <label class="field">Quantity<input id="bm-qty" type="number" inputmode="decimal" min="0" step="any" /></label>
+      <label class="field">Date<input id="bm-date" type="date" /></label>
+      <label class="field"><span id="bm-person-label">From whom</span><input id="bm-person" type="text" autocomplete="off" placeholder="Supplier / person name" /></label>
+      <div class="btn-row">
+        <button class="btn primary" id="saveBucketMove" type="button">Save</button>
+        <button class="btn" id="cancelBucketMove" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bucket Item History -->
+  <section class="page" id="page-bucket-history">
+    <h1 class="page-title" id="bucketHistTitle">History</h1>
+    <div class="card" id="bucketHistList"></div>
   </section>
 
   <!-- Add / Edit -->
@@ -403,8 +424,9 @@ const firebaseConfig = {
 const BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
 const $ = (id) => document.getElementById(id);
 let C = null, U = null, unsubs = [];
-let materials = [], moves = [], buckets = [], bucketItems = [];
+let materials = [], moves = [], buckets = [], bucketItems = [], bucketMoves = [];
 let bucketQuery = "", currentBucketId = null, editingBucketId = null, editingItemId = null;
+let currentItemId = null, bucketMoveType = "in";
 let filter = "all", catFilter = "all", query = "", histFilter = "all", histQuery = "";
 let moveType = "in", editingId = null, saving = false, confirmCb = null, currentPage = "stock";
 const slots = { photo: blankSlot(), loc: blankSlot(), bucket: blankSlot(), bitem: blankSlot() };
@@ -440,6 +462,8 @@ const bCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "
 const biCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "bucketItems");
 const bDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "buckets", String(id));
 const biDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "bucketItems", String(id));
+const bmCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "bucketMovements");
+const bmDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "bucketMovements", String(id));
 
 function startSync(){
   const F = C.F;
@@ -461,6 +485,11 @@ function startSync(){
     F.onSnapshot(biCol(), s => {
       bucketItems = s.docs.map(d => Object.assign({}, d.data(), { id: d.id }))
         .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      renderAll();
+    }, syncErr),
+    F.onSnapshot(F.query(bmCol(), F.orderBy("ts", "desc"), F.limit(1000)), s => {
+      bucketMoves = s.docs.map(d => Object.assign({}, d.data(), { id: d.id }))
+        .sort((a, b) => (num(b.ts) - num(a.ts)) || (num(b.createdAt) - num(a.createdAt)));
       renderAll();
     }, syncErr)
   ];
@@ -511,7 +540,7 @@ let navStack = [], navGuard = false, navSuppress = false, navRestoring = false;
 
 let navPending = null, navQueued = false, navCloseCamera = null;
 
-const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note","b-name","b-loc","i-name","i-qty"];
+const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note","b-name","b-loc","i-name","i-qty","bm-qty","bm-date","bm-person"];
 
 function navSnapshot(){
 
@@ -543,6 +572,10 @@ function navSnapshot(){
     currentBucketId: currentBucketId,
     editingBucketId: editingBucketId,
     editingItemId: editingItemId,
+    currentItemId: currentItemId,
+    bucketMoveType: bucketMoveType,
+    bucketMoveTitle: $("bucketMoveTitle").textContent,
+    bucketHistTitle: $("bucketHistTitle").textContent,
     bucketFormTitle: $("bucketFormTitle").textContent,
     itemFormTitle: $("itemFormTitle").textContent,
 
@@ -569,7 +602,9 @@ function navKey(x){
     x.page === "add" ? String(x.editingId) : "",
     x.page === "bucket-detail" ? String(x.currentBucketId) : "",
     x.page === "bucket-form" ? String(x.editingBucketId) : "",
-    x.page === "item-form" ? String(x.currentBucketId) + ":" + String(x.editingItemId) : ""].join("|");
+    x.page === "item-form" ? String(x.currentBucketId) + ":" + String(x.editingItemId) : "",
+    x.page === "bucket-move" ? String(x.currentItemId) + ":" + String(x.bucketMoveType) : "",
+    x.page === "bucket-history" ? String(x.currentItemId) : ""].join("|");
 
 }
 
@@ -697,6 +732,10 @@ function navRestore(x){
     currentBucketId = x.currentBucketId;
     editingBucketId = x.editingBucketId;
     editingItemId = x.editingItemId;
+    currentItemId = x.currentItemId;
+    bucketMoveType = x.bucketMoveType;
+    $("bucketMoveTitle").textContent = x.bucketMoveTitle;
+    $("bucketHistTitle").textContent = x.bucketHistTitle;
     $("bucketFormTitle").textContent = x.bucketFormTitle;
     $("itemFormTitle").textContent = x.itemFormTitle;
 
@@ -718,7 +757,7 @@ function navRestore(x){
 
     renderSlot("photo"); renderSlot("loc"); renderSlot("bucket"); renderSlot("bitem");
 
-    renderBuckets(); renderBucketDetail();
+    renderBuckets(); renderBucketDetail(); renderBucketMoveHead(); renderBucketHistory();
 
     window.scrollTo(0, 0);
 
@@ -771,21 +810,25 @@ function showPage(p, navMode){
   if(p === "add" && !editingId) resetForm();
   if(p === "buckets") renderBuckets();
   if(p === "bucket-detail") renderBucketDetail();
+  if(p === "bucket-move") renderBucketMoveHead();
+  if(p === "bucket-history") renderBucketHistory();
   window.scrollTo(0, 0);
   navSync(navMode || "push");
 }
 
 /* ---------- Render ---------- */
-function renderAll(){ renderStock(); renderBuckets(); renderBucketDetail(); renderMoveSelect(); renderHistory(); renderMore(); }
+function renderAll(){ renderStock(); renderBuckets(); renderBucketDetail(); renderBucketMoveHead(); renderBucketHistory(); renderMoveSelect(); renderHistory(); renderMore(); }
 function categoryList(){
   const seen = new Map();
   materials.forEach(m => { const c = String(m.category || "").trim(); if(c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
+function bucketItemStatus(i){ return num(i.qty) <= 0 ? "out" : "ok"; }
 function renderStock(){
   let ok = 0, low = 0, out = 0;
   materials.forEach(m => { const s = status(m); if(s === "ok") ok++; else if(s === "low") low++; else out++; });
-  $("st-all").textContent = materials.length; $("st-ok").textContent = ok; $("st-low").textContent = low; $("st-out").textContent = out;
+  bucketItems.forEach(i => { if(bucketItemStatus(i) === "out") out++; else ok++; });
+  $("st-all").textContent = materials.length + bucketItems.length; $("st-ok").textContent = ok; $("st-low").textContent = low; $("st-out").textContent = out;
   const cats = categoryList();
   if(catFilter !== "all" && !cats.some(c => c.toLowerCase() === catFilter)) catFilter = "all";
   $("catList").innerHTML = cats.map(c => `<option value="${esc(c)}"></option>`).join("");
@@ -794,19 +837,35 @@ function renderStock(){
   catRow.innerHTML = `<button class="chip${catFilter === "all" ? " on" : ""}" data-cat="all">All Categories</button>` +
     cats.map(c => `<button class="chip${catFilter === c.toLowerCase() ? " on" : ""}" data-cat="${esc(c.toLowerCase())}">${esc(c)}</button>`).join("");
   const q = query.toLowerCase();
-  const list = materials.filter(m => {
+  const matList = materials.filter(m => {
     const s = status(m);
     if(filter === "low" && s !== "low") return false;
     if(filter === "out" && s !== "out") return false;
     if(catFilter !== "all" && String(m.category || "").trim().toLowerCase() !== catFilter) return false;
     return !q || (String(m.name) + " " + String(m.category || "") + " " + String(m.loc || "")).toLowerCase().includes(q);
-  });
+  }).map(m => ({ kind: "mat", name: m.name, m }));
+  const bItemList = (catFilter !== "all" || filter === "low") ? [] : bucketItems.filter(i => {
+    if(filter === "out" && bucketItemStatus(i) !== "out") return false;
+    const b = buckets.find(x => x.id === i.bucketId);
+    return !q || (String(i.name) + " " + String(b ? b.name : "") + " " + String(b ? (b.loc || "") : "")).toLowerCase().includes(q);
+  }).map(i => ({ kind: "bitem", name: i.name, i }));
+  const list = matList.concat(bItemList).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if(!list.length){
-    $("matList").innerHTML = '<div class="empty">' + (materials.length ? "Nothing found" : "No materials yet. Tap <b>Add</b> to add one.") + "</div>";
+    $("matList").innerHTML = '<div class="empty">' + ((materials.length || bucketItems.length) ? "Nothing found" : "No materials yet. Tap <b>Add</b> to add one.") + "</div>";
     return;
   }
-  $("matList").innerHTML = list.map(m => {
-    const s = status(m);
+  $("matList").innerHTML = list.map(e => {
+    if(e.kind === "bitem"){
+      const i = e.i, b = buckets.find(x => x.id === i.bucketId);
+      const badge = bucketItemStatus(i) === "out" ? '<span class="badge b-out">Out</span>' : "";
+      return `<div class="mat" data-action="open-bucket" data-id="${esc(i.bucketId)}">
+        <div class="thumb">${i.photoUrl ? `<img loading="lazy" src="${esc(i.photoUrl)}" alt="">` : "🪣"}</div>
+        <div class="mi"><div class="mn">${esc(i.name)}</div><div class="ml">🪣 ${esc(b ? b.name : "Bucket")}${b && b.loc ? " · 📍 " + esc(b.loc) : ""}</div>${badge}</div>
+        <div class="mq"><b>${fmt(i.qty)}</b><small>qty</small></div>
+        <div class="mb"><button class="qb in" data-action="bqin" data-id="${esc(i.id)}">＋</button><button class="qb out" data-action="bqout" data-id="${esc(i.id)}">－</button></div>
+      </div>`;
+    }
+    const m = e.m, s = status(m);
     const badge = s === "out" ? '<span class="badge b-out">Out</span>' : s === "low" ? '<span class="badge b-low">Low</span>' : "";
     return `<div class="mat" data-action="view" data-id="${esc(m.id)}">
       <div class="thumb">${m.photoUrl ? `<img loading="lazy" src="${esc(m.photoUrl)}" alt="">` : "🧱"}</div>
@@ -834,8 +893,9 @@ function moveRow(h){
 }
 function renderHistory(){
   const q = histQuery.toLowerCase();
-  const list = moves.filter(h => (histFilter === "all" || h.type === histFilter) &&
-    (!q || (String(h.name) + " " + String(h.note || "")).toLowerCase().includes(q)));
+  const all = moves.concat(bucketMoves).sort((a, b) => (num(b.ts) - num(a.ts)) || (num(b.createdAt) - num(a.createdAt)));
+  const list = all.filter(h => (histFilter === "all" || h.type === histFilter) &&
+    (!q || (String(h.name) + " " + String(h.note || "") + " " + String(h.bucketName || "") + " " + String(h.person || "")).toLowerCase().includes(q)));
   $("histList").innerHTML = list.length ? list.slice(0, 300).map(moveRow).join("") : '<div class="empty">No history</div>';
 }
 function renderMore(){ $("acctLine").textContent = U ? "☁ Syncing live · " + U.email : ""; }
@@ -889,8 +949,13 @@ function renderBucketDetail(){
   list.innerHTML = items.length ? items.map(i => `
     <div class="mat">
       ${i.photoUrl ? `<div class="thumb"><img loading="lazy" src="${esc(i.photoUrl)}" data-action="zoom" data-src="${esc(i.photoUrl)}" alt=""></div>` : ""}
-      <div class="mi"><div class="mn">${esc(i.name)}</div></div>
-      <div class="mq"><b>${fmt(i.qty)}</b><small>qty</small></div>
+      <div class="mi" data-action="item-history" data-id="${esc(i.id)}"><div class="mn">${esc(i.name)}</div>
+        <div class="rowbtns" style="margin-top:6px;flex-wrap:wrap">
+          <button class="btn small green" data-action="bqin" data-id="${esc(i.id)}" type="button">＋ Stock In</button>
+          <button class="btn small danger" data-action="bqout" data-id="${esc(i.id)}" type="button">－ Stock Out</button>
+          <button class="btn small" data-action="item-history" data-id="${esc(i.id)}" type="button">🕘 History</button>
+        </div></div>
+      <div class="mq"><b>${fmt(i.qty)}</b><small>qty</small>${num(i.qty) <= 0 ? '<span class="badge b-out">Out</span>' : ""}</div>
       <div class="rowbtns">
         <button class="btn small" data-action="edit-item" data-id="${esc(i.id)}" type="button">✏️</button>
         <button class="btn small" data-action="delete-item" data-id="${esc(i.id)}" type="button">🗑</button>
@@ -985,12 +1050,70 @@ async function saveItem(){
   }catch(e){ console.error(e); toast("Save failed. Please try again."); }
   saving = false; btn.disabled = false; btn.textContent = "Save";
 }
+function todayStr(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function bucketMoveRow(h){
+  const dateStr = h.date ? new Date(h.date + "T12:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : when(h.ts);
+  const who = h.person ? (h.type === "in" ? "From: " : "To: ") + esc(h.person) : "";
+  return `<div class="hi"><div class="hdot ${h.type}">${h.type === "in" ? "＋" : "－"}</div>
+    <div class="hm"><b>${h.type === "in" ? "Stock In" : "Stock Out"}</b><small>${dateStr}${who ? " · " + who : ""}</small></div>
+    <div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)}</div></div>`;
+}
+function renderBucketMoveHead(){
+  const i = bucketItems.find(x => x.id === currentItemId);
+  const b = i ? buckets.find(x => x.id === i.bucketId) : null;
+  if($("bm-cur")) $("bm-cur").textContent = i ? i.name + " · 🪣 " + (b ? b.name : "Bucket") + " · Current: " + fmt(i.qty) : "";
+  if($("bm-person-label")) $("bm-person-label").textContent = bucketMoveType === "in" ? "From whom" : "To whom";
+}
+function startBucketMove(id, type){
+  const i = bucketItems.find(x => x.id === id); if(!i) return;
+  currentItemId = id; currentBucketId = i.bucketId; bucketMoveType = type;
+  $("bucketMoveTitle").textContent = (type === "in" ? "＋ Stock In" : "－ Stock Out") + " — " + i.name;
+  $("bm-qty").value = ""; $("bm-date").value = todayStr(); $("bm-person").value = "";
+  renderBucketMoveHead();
+  showPage("bucket-move");
+  $("bm-qty").focus();
+}
+function saveBucketMove(){
+  const i = bucketItems.find(x => x.id === currentItemId), q = num($("bm-qty").value);
+  if(!i){ toast("Open a bucket item first"); return; }
+  if(q <= 0){ toast("Enter a quantity"); return; }
+  if(bucketMoveType === "out" && q > num(i.qty)){ toast("Only " + fmt(i.qty) + " in stock"); return; }
+  const date = $("bm-date").value || todayStr();
+  const person = $("bm-person").value.trim();
+  const b = buckets.find(x => x.id === i.bucketId);
+  const ts = date === todayStr() ? Date.now() : new Date(date + "T12:00:00").getTime();
+  const F = C.F, batch = F.writeBatch(C.db);
+  batch.update(biDoc(i.id), { qty: F.increment(bucketMoveType === "in" ? q : -q), updatedAt: Date.now() });
+  batch.set(bmDoc(uid()), { type: bucketMoveType, bucketId: i.bucketId, itemId: i.id, name: i.name,
+    bucketName: b ? b.name : "", qty: q, person, date, ts, createdAt: Date.now(),
+    note: (person ? (bucketMoveType === "in" ? "From: " : "To: ") + person + " · " : "") + "🪣 " + (b ? b.name : "Bucket"), by: U.email });
+  batch.commit().catch(syncErr);
+  toast((bucketMoveType === "in" ? "Stock In: +" : "Stock Out: −") + fmt(q));
+  showPage("bucket-detail", "return");
+}
+function renderBucketHistory(){
+  const box = $("bucketHistList"); if(!box) return;
+  const i = bucketItems.find(x => x.id === currentItemId);
+  if(!i){ $("bucketHistTitle").textContent = "History"; box.innerHTML = '<div class="empty">No history</div>'; return; }
+  const b = buckets.find(x => x.id === i.bucketId);
+  $("bucketHistTitle").textContent = "🕘 " + i.name;
+  const list = bucketMoves.filter(h => h.itemId === i.id);
+  box.innerHTML = `<div class="sub">🪣 ${esc(b ? b.name : "Bucket")} · Current: <b>${fmt(i.qty)}</b></div>` +
+    (list.length ? list.map(bucketMoveRow).join("") : '<div class="empty">No Stock In / Out yet</div>');
+}
+function openItemHistory(id){
+  const i = bucketItems.find(x => x.id === id); if(!i) return;
+  currentItemId = id; currentBucketId = i.bucketId;
+  renderBucketHistory();
+  showPage("bucket-history");
+}
 function deleteBucket(id){
   const b = buckets.find(x => x.id === id); if(!b) return;
   const items = itemsOf(id);
   ask("Delete bucket?", `"${b.name}" and its ${items.length} item${items.length === 1 ? "" : "s"} and photos will be deleted.`, () => {
     const batch = C.F.writeBatch(C.db);
     items.forEach(i => batch.delete(biDoc(i.id)));
+    bucketMoves.filter(h => h.bucketId === id).forEach(h => batch.delete(bmDoc(h.id)));
     batch.delete(bDoc(id));
     batch.commit().catch(syncErr);
     if(currentBucketId === id) currentBucketId = null;
@@ -1001,8 +1124,11 @@ function deleteBucket(id){
 }
 function deleteItem(id){
   const i = bucketItems.find(x => x.id === id); if(!i) return;
-  ask("Delete item?", `"${i.name}" and its photo will be deleted.`, () => {
-    C.F.deleteDoc(biDoc(id)).catch(syncErr);
+  ask("Delete item?", `"${i.name}" and its photo and history will be deleted.`, () => {
+    const batch = C.F.writeBatch(C.db);
+    bucketMoves.filter(h => h.itemId === id).forEach(h => batch.delete(bmDoc(h.id)));
+    batch.delete(biDoc(id));
+    batch.commit().catch(syncErr);
     toast("Deleted");
   });
 }
@@ -1204,9 +1330,11 @@ function download(name, text, type){
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-function matRows(list){
+function matRows(list, bItems){
   return [["Name","Category","Unit","Qty","Low level","Status","Location","Notes"]].concat(
-    list.map(m => [m.name, m.category || "", m.unit, m.qty, m.min, status(m), m.loc, m.notes]));
+    list.map(m => [m.name, m.category || "", m.unit, m.qty, m.min, status(m), m.loc, m.notes]),
+    (bItems || []).map(i => { const b = buckets.find(x => x.id === i.bucketId);
+      return [i.name, "🪣 " + (b ? b.name : "Bucket"), "", i.qty, 0, bucketItemStatus(i), b ? (b.loc || "") : "", "Bucket item"]; }));
 }
 
 /* ---------- Dialogs ---------- */
@@ -1237,6 +1365,9 @@ document.addEventListener("click", e => {
   else if(a === "add-item") startAddItem();
   else if(a === "edit-item") startEditItem(id);
   else if(a === "delete-item") deleteItem(id);
+  else if(a === "bqin") startBucketMove(id, "in");
+  else if(a === "bqout") startBucketMove(id, "out");
+  else if(a === "item-history") openItemHistory(id);
   else if(a === "view") openDetail(id);
   else if(a === "qin") gotoMove(id, "in");
   else if(a === "qout") gotoMove(id, "out");
@@ -1248,11 +1379,11 @@ document.addEventListener("click", e => {
   else if(a === "gal") $("gal-" + slot).click();
   else if(a === "rmphoto") clearSlot(slot);
   else if(a === "signout") ask("Sign out?", "You will need to Sign in again on this device.", () => C.AU.signOut(C.auth));
-  else if(a === "dl-low") download("low-out-stock.csv", csv(matRows(materials.filter(m => status(m) !== "ok"))), "text/csv");
-  else if(a === "dl-mat") download("materials.csv", csv(matRows(materials)), "text/csv");
+  else if(a === "dl-low") download("low-out-stock.csv", csv(matRows(materials.filter(m => status(m) !== "ok"), bucketItems.filter(i => bucketItemStatus(i) !== "ok"))), "text/csv");
+  else if(a === "dl-mat") download("materials.csv", csv(matRows(materials, bucketItems)), "text/csv");
   else if(a === "dl-his") download("history.csv", csv([["Date","Type","Material","Qty","Unit","Note","By"]].concat(
-    moves.map(h => [new Date(h.ts).toLocaleString("en-IN"), h.type, h.name, h.qty, h.unit, h.note, h.by]))), "text/csv");
-  else if(a === "dl-bak"){ download("raw-material-backup.json", JSON.stringify({ materials, history: moves, buckets, bucketItems }, null, 2), "application/json"); toast("Backup downloaded"); }
+    moves.concat(bucketMoves).sort((a, b) => num(b.ts) - num(a.ts)).map(h => [new Date(h.ts).toLocaleString("en-IN"), h.type, h.bucketName ? h.name + " (🪣 " + h.bucketName + ")" : h.name, h.qty, h.unit || "", h.note, h.by]))), "text/csv");
+  else if(a === "dl-bak"){ download("raw-material-backup.json", JSON.stringify({ materials, history: moves, buckets, bucketItems, bucketMovements: bucketMoves }, null, 2), "application/json"); toast("Backup downloaded"); }
 });
 $("sheetOverlay").addEventListener("click", e => { if(e.target.id === "sheetOverlay") closeSheet(); });
 $("lightbox").addEventListener("click", () => { $("lightbox").classList.remove("show"); navSync("return"); });
@@ -1267,6 +1398,8 @@ $("cancelBucket").addEventListener("click", () => {
 });
 $("saveItem").addEventListener("click", saveItem);
 $("cancelItem").addEventListener("click", () => { editingItemId = null; showPage("bucket-detail", "return"); });
+$("saveBucketMove").addEventListener("click", saveBucketMove);
+$("cancelBucketMove").addEventListener("click", () => showPage("bucket-detail", "return"));
 $("histSearch").addEventListener("input", e => { histQuery = e.target.value; renderHistory(); });
 $("m-material").addEventListener("change", updateCur);
 $("saveMat").addEventListener("click", saveMaterial);
@@ -1284,7 +1417,7 @@ buildNav(); showPage("stock"); renderAll();
 initCloud().then(() => {
   C.AU.onAuthStateChanged(C.auth, u => {
     unsubs.forEach(f => f()); unsubs = [];
-    U = u; materials = []; moves = []; buckets = []; bucketItems = []; currentBucketId = null; editingBucketId = null; editingItemId = null;
+    U = u; materials = []; moves = []; buckets = []; bucketItems = []; bucketMoves = []; currentBucketId = null; editingBucketId = null; editingItemId = null; currentItemId = null;
     if(u){ startSync(); }
     $("loginOverlay").classList.toggle("show", !u);
     navSync("return");
