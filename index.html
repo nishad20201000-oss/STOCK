@@ -3,8 +3,8 @@
   RAW Material — Stock (Firebase: Login + Firestore + Storage)
   ============================================================
   Firebase config is at the top of the script below ("Firebase Config" search for it).
-  Firestore: users/{uid}/apps/rawMaterial/materials , .../movements
-  Storage  : users/{uid}/rawMaterial/materials/...
+  Firestore: users/{uid}/apps/rawMaterial/materials , .../movements , .../buckets , .../bucketItems
+  Storage  : users/{uid}/rawMaterial/materials/... (bucket/item photos are data-URLs in Firestore, like material photos)
 -->
 <html lang="ml">
 <head>
@@ -55,10 +55,10 @@
   nav.topnav button.active{background:rgba(255,255,255,.13);opacity:1;box-shadow:inset 0 -3px 0 var(--accent)}
 
   nav.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);border-top:1px solid var(--line);
-    display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
+    display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
   @media (min-width:860px){ nav.bottomnav{display:none} }
   nav.bottomnav button{background:none;border:0;color:var(--muted);padding:7px 2px 6px;display:flex;flex-direction:column;
-    align-items:center;gap:1px;font-size:11.5px;font-weight:600;min-height:56px}
+    align-items:center;gap:1px;font-size:11px;font-weight:600;min-height:56px}
   nav.bottomnav .ic{font-size:21px;line-height:1.2}
   nav.bottomnav button.active{color:var(--accent-dark)}
 
@@ -157,6 +157,9 @@
     transition:.2s;max-width:92vw;text-align:center}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media (min-width:860px){ #toast{bottom:30px} }
+  .bphoto{border-radius:12px;overflow:hidden;margin-bottom:12px}
+  .bphoto img{width:100%;max-height:320px;object-fit:cover;display:block;cursor:zoom-in}
+  .rowbtns{display:flex;gap:6px}
   footer.note{color:var(--muted);font-size:13.5px;padding:6px 2px 20px}
 </style>
 </head>
@@ -188,6 +191,70 @@
     </div>
     <div class="chips" id="catChips" style="display:none"></div>
     <div id="matList"></div>
+  </section>
+
+  <!-- Buckets -->
+  <section class="page" id="page-buckets">
+    <h1 class="page-title">Bucket</h1>
+    <input class="search" id="bucketSearch" type="search" placeholder="🔍 Search bucket / location / item…" />
+    <button class="btn primary" data-action="add-bucket" type="button" style="width:100%;margin-bottom:12px">＋ Add Bucket</button>
+    <div id="bucketList"></div>
+  </section>
+
+  <!-- Bucket detail -->
+  <section class="page" id="page-bucket-detail">
+    <h1 class="page-title" id="bucketDetailTitle">Bucket</h1>
+    <div id="bucketDetail"></div>
+    <button class="btn primary" data-action="add-item" type="button" style="width:100%;margin-bottom:12px">＋ Add Item</button>
+    <div id="bucketItemList"></div>
+  </section>
+
+  <!-- Add / Edit Bucket -->
+  <section class="page" id="page-bucket-form">
+    <h1 class="page-title" id="bucketFormTitle">Add Bucket</h1>
+    <div class="card">
+      <label class="field">Bucket name<input id="b-name" type="text" autocomplete="off" /></label>
+      <label class="field">Location<input id="b-loc" type="text" autocomplete="off" placeholder="Where is this bucket?" /></label>
+      <div class="photos" style="grid-template-columns:1fr;max-width:340px">
+        <div class="pslot" data-slot="bucket">
+          <div class="pl">Bucket photo</div>
+          <div class="pprev" id="prev-bucket" style="display:none"></div>
+          <button class="btn" data-action="cam" data-slot="bucket" type="button">📷 Take Photo</button>
+          <button class="btn" data-action="gal" data-slot="bucket" type="button">🖼 Gallery</button>
+          <button class="btn small" data-action="rmphoto" data-slot="bucket" type="button">Remove</button>
+        </div>
+      </div>
+      <input type="file" accept="image/*" capture="environment" id="cam-bucket" hidden />
+      <input type="file" accept="image/*" id="gal-bucket" hidden />
+      <div class="btn-row">
+        <button class="btn primary" id="saveBucket" type="button">Save</button>
+        <button class="btn" id="cancelBucket" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Add / Edit Bucket Item -->
+  <section class="page" id="page-item-form">
+    <h1 class="page-title" id="itemFormTitle">Add Item</h1>
+    <div class="card">
+      <label class="field">Item name<input id="i-name" type="text" autocomplete="off" /></label>
+      <label class="field">Quantity<input id="i-qty" type="number" inputmode="decimal" min="0" step="any" value="0" /></label>
+      <div class="photos" style="grid-template-columns:1fr;max-width:340px">
+        <div class="pslot" data-slot="bitem">
+          <div class="pl">Item photo</div>
+          <div class="pprev" id="prev-bitem" style="display:none"></div>
+          <button class="btn" data-action="cam" data-slot="bitem" type="button">📷 Take Photo</button>
+          <button class="btn" data-action="gal" data-slot="bitem" type="button">🖼 Gallery</button>
+          <button class="btn small" data-action="rmphoto" data-slot="bitem" type="button">Remove</button>
+        </div>
+      </div>
+      <input type="file" accept="image/*" capture="environment" id="cam-bitem" hidden />
+      <input type="file" accept="image/*" id="gal-bitem" hidden />
+      <div class="btn-row">
+        <button class="btn primary" id="saveItem" type="button">Save</button>
+        <button class="btn" id="cancelItem" type="button">Cancel</button>
+      </div>
+    </div>
   </section>
 
   <!-- Add / Edit -->
@@ -336,10 +403,11 @@ const firebaseConfig = {
 const BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
 const $ = (id) => document.getElementById(id);
 let C = null, U = null, unsubs = [];
-let materials = [], moves = [];
+let materials = [], moves = [], buckets = [], bucketItems = [];
+let bucketQuery = "", currentBucketId = null, editingBucketId = null, editingItemId = null;
 let filter = "all", catFilter = "all", query = "", histFilter = "all", histQuery = "";
 let moveType = "in", editingId = null, saving = false, confirmCb = null, currentPage = "stock";
-const slots = { photo: blankSlot(), loc: blankSlot() };
+const slots = { photo: blankSlot(), loc: blankSlot(), bucket: blankSlot(), bitem: blankSlot() };
 
 function blankSlot(){ return { blob: null, preview: "", oldUrl: "", oldPath: "", remove: false }; }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -368,6 +436,10 @@ const mCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "
 const vCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "movements");
 const mDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "materials", String(id));
 const vDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "movements", String(id));
+const bCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "buckets");
+const biCol = () => C.F.collection(C.db, "users", U.uid, "apps", "rawMaterial", "bucketItems");
+const bDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "buckets", String(id));
+const biDoc = (id) => C.F.doc(C.db, "users", U.uid, "apps", "rawMaterial", "bucketItems", String(id));
 
 function startSync(){
   const F = C.F;
@@ -379,6 +451,16 @@ function startSync(){
     }, syncErr),
     F.onSnapshot(F.query(vCol(), F.orderBy("ts", "desc"), F.limit(1000)), s => {
       moves = s.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+      renderAll();
+    }, syncErr),
+    F.onSnapshot(bCol(), s => {
+      buckets = s.docs.map(d => Object.assign({}, d.data(), { id: d.id }))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      renderAll();
+    }, syncErr),
+    F.onSnapshot(biCol(), s => {
+      bucketItems = s.docs.map(d => Object.assign({}, d.data(), { id: d.id }))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
       renderAll();
     }, syncErr)
   ];
@@ -411,131 +493,273 @@ function doReset(){
     .catch(x => loginError(loginMsg(x.code)));
 }
 
-/* ---------- Phone back navigation (one step) ----------
-   Internal stack of screens (pages + detail sheet + lightbox + confirm
-   + camera). One history guard entry is kept while deeper than the
-   Stock home screen, so phone/browser back fires popstate and steps
-   exactly one screen back instead of leaving; the guard is re-pushed
-   after each step. At Stock home (or Login) there is no guard, so back
-   may leave. No visible back button is added. */
-let navStack = [], navGuard = false, navSuppress = false, navRestoring = false;
-let navPending = null, navQueued = false, navCloseCamera = null;
-const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note"];
-function navSnapshot(){
-  return {
-    page: currentPage,
-    sheet: $("sheetOverlay").classList.contains("show"),
-    sheetHtml: $("sheetBody").innerHTML,
-    light: $("lightbox").classList.contains("show"),
-    lightSrc: $("lightImg").getAttribute("src") || "",
-    confirm: $("confirmOverlay").classList.contains("show"),
-    confirmTitle: $("confirmTitle").textContent,
-    confirmMsg: $("confirmMsg").textContent,
-    confirmCb: confirmCb,
-    login: $("loginOverlay").classList.contains("show"),
-    camera: !!document.querySelector("[data-nav-camera]"),
-    editingId: editingId,
-    addTitle: $("addTitle").textContent,
-    qtyWrap: $("f-qty-wrap").style.display,
-    moveType: moveType,
-    fields: NAV_FIELDS.map(id => $(id) ? $(id).value : ""),
-    slots: { photo: Object.assign({}, slots.photo), loc: Object.assign({}, slots.loc) }
-  };
-}
-function navKey(x){
-  return [x.page, x.sheet ? x.sheetHtml : "", x.light ? x.lightSrc : "",
-    x.confirm ? x.confirmTitle : "", x.login ? 1 : 0, x.camera ? 1 : 0,
-    x.page === "add" ? String(x.editingId) : ""].join("|");
-}
-function navArm(){
-  if(!navGuard){ try{ history.pushState({ rawMaterialNav: 1 }, ""); navGuard = true; }catch(e){} }
-}
-function navConsumeGuard(){
-  if(navStack.length <= 1 && navGuard && !navSuppress){
-    navSuppress = true;
-    try{ history.back(); }catch(e){ navSuppress = false; navGuard = false; }
-  }
-}
-function navSync(mode){
-  if(navRestoring) return;
-  navPending = (navPending === "push" || mode === "push") ? "push" : "return";
-  if(navQueued) return;
-  navQueued = true;
-  const run = () => { navQueued = false; const m = navPending; navPending = null; navApply(m); };
-  if(window.queueMicrotask) queueMicrotask(run); else setTimeout(run, 0);
-}
-function navApply(mode){
-  const snap = navSnapshot(), key = navKey(snap);
-  if(!navStack.length){ navStack = [snap]; return; }
-  if(snap.login){ navStack = [snap]; navConsumeGuard(); return; }
-  const top = navStack[navStack.length - 1];
-  if(navKey(top) === key){ navStack[navStack.length - 1] = snap; return; }
-  if(mode === "return"){
-    let found = -1;
-    for(let i = navStack.length - 2; i >= 0; i--){
-      if(navKey(navStack[i]) === key){ found = i; break; }
-    }
-    if(found >= 0){ navStack.length = found + 1; navStack[found] = snap; }
-    else if(snap.page === "stock" && !snap.sheet && !snap.confirm && !snap.light){ navStack = [snap]; }
-    else { navStack = navStack.slice(0, -1).concat(snap); }
-    navConsumeGuard();
-  }else{
-    /* Plain page-to-page move: keep the leaving screen's typed form
-       values / photo slots so stepping back to it shows them again. */
-    if(top.page !== snap.page && !top.sheet && !top.confirm && !top.light && !top.camera &&
-       !snap.sheet && !snap.confirm && !snap.light && !snap.camera){
-      top.fields = snap.fields; top.slots = snap.slots; top.moveType = snap.moveType;
-      top.addTitle = snap.addTitle; top.qtyWrap = snap.qtyWrap;
-    }
-    navStack.push(snap);
-    navArm();
-  }
-}
-function navRestore(x){
-  navRestoring = true;
-  try{
-    if(navCloseCamera && !x.camera){ const c = navCloseCamera; navCloseCamera = null; c(); }
-    currentPage = x.page;
-    document.querySelectorAll(".page").forEach(e => e.classList.toggle("active", e.id === "page-" + x.page));
-    document.querySelectorAll("[data-page]").forEach(b => b.classList.toggle("active", b.getAttribute("data-page") === x.page));
-    $("sheetBody").innerHTML = x.sheetHtml;
-    $("sheetOverlay").classList.toggle("show", x.sheet);
-    if(x.lightSrc) $("lightImg").src = x.lightSrc;
-    $("lightbox").classList.toggle("show", x.light);
-    $("confirmTitle").textContent = x.confirmTitle;
-    $("confirmMsg").textContent = x.confirmMsg;
-    confirmCb = x.confirmCb;
-    $("confirmOverlay").classList.toggle("show", x.confirm);
-    $("loginOverlay").classList.toggle("show", x.login);
-    editingId = x.editingId;
-    $("addTitle").textContent = x.addTitle;
-    $("f-qty-wrap").style.display = x.qtyWrap;
-    setMoveType(x.moveType);
-    NAV_FIELDS.forEach((id, i) => { if($(id)) $(id).value = x.fields[i]; });
-    slots.photo = Object.assign({}, x.slots.photo);
-    slots.loc = Object.assign({}, x.slots.loc);
-    renderSlot("photo"); renderSlot("loc");
-    window.scrollTo(0, 0);
-  }finally{ navRestoring = false; }
-}
-window.addEventListener("popstate", () => {
-  navGuard = false;
-  if(navSuppress){
-    navSuppress = false;
-    if(navStack.length > 1) navArm();
-    return;
-  }
-  if(navStack.length > 1){
-    navStack.pop();
-    navRestore(navStack[navStack.length - 1]);
-    if(navStack.length > 1) navArm();
-  }
-  /* Stack at Stock home / Login: do not re-push the guard, so the
-     next back may leave the app. */
-});
-
+/* ---------- Phone back navigation (one step) ----------
+
+   Internal stack of screens (pages + detail sheet + lightbox + confirm
+
+   + camera). One history guard entry is kept while deeper than the
+
+   Stock home screen, so phone/browser back fires popstate and steps
+
+   exactly one screen back instead of leaving; the guard is re-pushed
+
+   after each step. At Stock home (or Login) there is no guard, so back
+
+   may leave. No visible back button is added. */
+
+let navStack = [], navGuard = false, navSuppress = false, navRestoring = false;
+
+let navPending = null, navQueued = false, navCloseCamera = null;
+
+const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note","b-name","b-loc","i-name","i-qty"];
+
+function navSnapshot(){
+
+  return {
+
+    page: currentPage,
+
+    sheet: $("sheetOverlay").classList.contains("show"),
+
+    sheetHtml: $("sheetBody").innerHTML,
+
+    light: $("lightbox").classList.contains("show"),
+
+    lightSrc: $("lightImg").getAttribute("src") || "",
+
+    confirm: $("confirmOverlay").classList.contains("show"),
+
+    confirmTitle: $("confirmTitle").textContent,
+
+    confirmMsg: $("confirmMsg").textContent,
+
+    confirmCb: confirmCb,
+
+    login: $("loginOverlay").classList.contains("show"),
+
+    camera: !!document.querySelector("[data-nav-camera]"),
+
+    editingId: editingId,
+    currentBucketId: currentBucketId,
+    editingBucketId: editingBucketId,
+    editingItemId: editingItemId,
+    bucketFormTitle: $("bucketFormTitle").textContent,
+    itemFormTitle: $("itemFormTitle").textContent,
+
+    addTitle: $("addTitle").textContent,
+
+    qtyWrap: $("f-qty-wrap").style.display,
+
+    moveType: moveType,
+
+    fields: NAV_FIELDS.map(id => $(id) ? $(id).value : ""),
+
+    slots: { photo: Object.assign({}, slots.photo), loc: Object.assign({}, slots.loc), bucket: Object.assign({}, slots.bucket), bitem: Object.assign({}, slots.bitem) }
+
+  };
+
+}
+
+function navKey(x){
+
+  return [x.page, x.sheet ? x.sheetHtml : "", x.light ? x.lightSrc : "",
+
+    x.confirm ? x.confirmTitle : "", x.login ? 1 : 0, x.camera ? 1 : 0,
+
+    x.page === "add" ? String(x.editingId) : "",
+    x.page === "bucket-detail" ? String(x.currentBucketId) : "",
+    x.page === "bucket-form" ? String(x.editingBucketId) : "",
+    x.page === "item-form" ? String(x.currentBucketId) + ":" + String(x.editingItemId) : ""].join("|");
+
+}
+
+function navArm(){
+
+  if(!navGuard){ try{ history.pushState({ rawMaterialNav: 1 }, ""); navGuard = true; }catch(e){} }
+
+}
+
+function navConsumeGuard(){
+
+  if(navStack.length <= 1 && navGuard && !navSuppress){
+
+    navSuppress = true;
+
+    try{ history.back(); }catch(e){ navSuppress = false; navGuard = false; }
+
+  }
+
+}
+
+function navSync(mode){
+
+  if(navRestoring) return;
+
+  navPending = (navPending === "push" || mode === "push") ? "push" : "return";
+
+  if(navQueued) return;
+
+  navQueued = true;
+
+  const run = () => { navQueued = false; const m = navPending; navPending = null; navApply(m); };
+
+  if(window.queueMicrotask) queueMicrotask(run); else setTimeout(run, 0);
+
+}
+
+function navApply(mode){
+
+  const snap = navSnapshot(), key = navKey(snap);
+
+  if(!navStack.length){ navStack = [snap]; return; }
+
+  if(snap.login){ navStack = [snap]; navConsumeGuard(); return; }
+
+  const top = navStack[navStack.length - 1];
+
+  if(navKey(top) === key){ navStack[navStack.length - 1] = snap; return; }
+
+  if(mode === "return"){
+
+    let found = -1;
+
+    for(let i = navStack.length - 2; i >= 0; i--){
+
+      if(navKey(navStack[i]) === key){ found = i; break; }
+
+    }
+
+    if(found >= 0){ navStack.length = found + 1; navStack[found] = snap; }
+
+    else if(snap.page === "stock" && !snap.sheet && !snap.confirm && !snap.light){ navStack = [snap]; }
+
+    else { navStack = navStack.slice(0, -1).concat(snap); }
+
+    navConsumeGuard();
+
+  }else{
+
+    /* Plain page-to-page move: keep the leaving screen's typed form
+
+       values / photo slots so stepping back to it shows them again. */
+
+    if(top.page !== snap.page && !top.sheet && !top.confirm && !top.light && !top.camera &&
+
+       !snap.sheet && !snap.confirm && !snap.light && !snap.camera){
+
+      top.fields = snap.fields; top.slots = snap.slots; top.moveType = snap.moveType;
+
+      top.addTitle = snap.addTitle; top.qtyWrap = snap.qtyWrap;
+
+    }
+
+    navStack.push(snap);
+
+    navArm();
+
+  }
+
+}
+
+function navRestore(x){
+
+  navRestoring = true;
+
+  try{
+
+    if(navCloseCamera && !x.camera){ const c = navCloseCamera; navCloseCamera = null; c(); }
+
+    currentPage = x.page;
+
+    document.querySelectorAll(".page").forEach(e => e.classList.toggle("active", e.id === "page-" + x.page));
+
+    document.querySelectorAll("[data-page]").forEach(b => b.classList.toggle("active", b.getAttribute("data-page") === x.page));
+
+    $("sheetBody").innerHTML = x.sheetHtml;
+
+    $("sheetOverlay").classList.toggle("show", x.sheet);
+
+    if(x.lightSrc) $("lightImg").src = x.lightSrc;
+
+    $("lightbox").classList.toggle("show", x.light);
+
+    $("confirmTitle").textContent = x.confirmTitle;
+
+    $("confirmMsg").textContent = x.confirmMsg;
+
+    confirmCb = x.confirmCb;
+
+    $("confirmOverlay").classList.toggle("show", x.confirm);
+
+    $("loginOverlay").classList.toggle("show", x.login);
+
+    editingId = x.editingId;
+    currentBucketId = x.currentBucketId;
+    editingBucketId = x.editingBucketId;
+    editingItemId = x.editingItemId;
+    $("bucketFormTitle").textContent = x.bucketFormTitle;
+    $("itemFormTitle").textContent = x.itemFormTitle;
+
+    $("addTitle").textContent = x.addTitle;
+
+    $("f-qty-wrap").style.display = x.qtyWrap;
+
+    setMoveType(x.moveType);
+
+    NAV_FIELDS.forEach((id, i) => { if($(id)) $(id).value = x.fields[i]; });
+
+    slots.photo = Object.assign({}, x.slots.photo);
+
+    slots.loc = Object.assign({}, x.slots.loc);
+
+    slots.bucket = Object.assign({}, x.slots.bucket);
+
+    slots.bitem = Object.assign({}, x.slots.bitem);
+
+    renderSlot("photo"); renderSlot("loc"); renderSlot("bucket"); renderSlot("bitem");
+
+    renderBuckets(); renderBucketDetail();
+
+    window.scrollTo(0, 0);
+
+  }finally{ navRestoring = false; }
+
+}
+
+window.addEventListener("popstate", () => {
+
+  navGuard = false;
+
+  if(navSuppress){
+
+    navSuppress = false;
+
+    if(navStack.length > 1) navArm();
+
+    return;
+
+  }
+
+  if(navStack.length > 1){
+
+    navStack.pop();
+
+    navRestore(navStack[navStack.length - 1]);
+
+    if(navStack.length > 1) navArm();
+
+  }
+
+  /* Stack at Stock home / Login: do not re-push the guard, so the
+
+     next back may leave the app. */
+
+});
+
+
+
 /* ---------- Navigation ---------- */
-const PAGES = [["stock","📦","Stock"],["add","➕","Add"],["move","⇅","In/Out"],["history","🕘","History"],["more","⚙️","More"]];
+const PAGES = [["stock","📦","Stock"],["buckets","🪣","Bucket"],["add","➕","Add"],["move","⇅","In/Out"],["history","🕘","History"],["more","⚙️","More"]];
 function buildNav(){
   $("bottomNav").innerHTML = PAGES.map(p => `<button data-page="${p[0]}"><span class="ic">${p[1]}</span>${p[2]}</button>`).join("");
   $("topNav").innerHTML = PAGES.map(p => `<button data-page="${p[0]}">${p[2]}</button>`).join("");
@@ -545,12 +769,14 @@ function showPage(p, navMode){
   document.querySelectorAll(".page").forEach(e => e.classList.toggle("active", e.id === "page-" + p));
   document.querySelectorAll("[data-page]").forEach(b => b.classList.toggle("active", b.getAttribute("data-page") === p));
   if(p === "add" && !editingId) resetForm();
+  if(p === "buckets") renderBuckets();
+  if(p === "bucket-detail") renderBucketDetail();
   window.scrollTo(0, 0);
   navSync(navMode || "push");
 }
 
 /* ---------- Render ---------- */
-function renderAll(){ renderStock(); renderMoveSelect(); renderHistory(); renderMore(); }
+function renderAll(){ renderStock(); renderBuckets(); renderBucketDetail(); renderMoveSelect(); renderHistory(); renderMore(); }
 function categoryList(){
   const seen = new Map();
   materials.forEach(m => { const c = String(m.category || "").trim(); if(c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
@@ -613,6 +839,173 @@ function renderHistory(){
   $("histList").innerHTML = list.length ? list.slice(0, 300).map(moveRow).join("") : '<div class="empty">No history</div>';
 }
 function renderMore(){ $("acctLine").textContent = U ? "☁ Syncing live · " + U.email : ""; }
+
+
+/* ---------- Buckets ---------- */
+function itemsOf(bucketId){ return bucketItems.filter(i => i.bucketId === bucketId); }
+function renderBuckets(){
+  const box = $("bucketList"); if(!box) return;
+  const q = bucketQuery.trim().toLowerCase();
+  const list = buckets.filter(b => {
+    if(!q) return true;
+    if((String(b.name) + " " + String(b.loc || "")).toLowerCase().includes(q)) return true;
+    return itemsOf(b.id).some(i => String(i.name).toLowerCase().includes(q));
+  });
+  if(!list.length){
+    box.innerHTML = '<div class="empty">' + (buckets.length ? "Nothing found" : "No buckets yet. Tap <b>Add Bucket</b> to add one.") + "</div>";
+    return;
+  }
+  box.innerHTML = list.map(b => {
+    const items = itemsOf(b.id);
+    const matched = q ? items.filter(i => String(i.name).toLowerCase().includes(q)) : [];
+    return `<div class="mat" data-action="open-bucket" data-id="${esc(b.id)}">
+      ${b.photoUrl ? `<div class="thumb"><img loading="lazy" src="${esc(b.photoUrl)}" alt=""></div>` : ""}
+      <div class="mi"><div class="mn">🪣 ${esc(b.name)}</div>
+        <div class="ml">${b.loc ? "📍 " + esc(b.loc) : "&nbsp;"}</div>
+        <div class="ml">${items.length} item${items.length === 1 ? "" : "s"}${matched.length ? " · 🔍 " + matched.map(i => esc(i.name)).join(", ") : ""}</div></div>
+      <div class="rowbtns">
+        <button class="btn small" data-action="edit-bucket" data-id="${esc(b.id)}" type="button">✏️</button>
+        <button class="btn small" data-action="delete-bucket" data-id="${esc(b.id)}" type="button">🗑</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+function renderBucketDetail(){
+  const box = $("bucketDetail"), list = $("bucketItemList");
+  if(!box || !list) return;
+  const b = buckets.find(x => x.id === currentBucketId);
+  if(!b){ $("bucketDetailTitle").textContent = "Bucket"; box.innerHTML = ""; list.innerHTML = ""; return; }
+  $("bucketDetailTitle").textContent = "🪣 " + b.name;
+  const items = itemsOf(b.id);
+  box.innerHTML = `
+    ${b.photoUrl ? `<div class="bphoto"><img src="${esc(b.photoUrl)}" data-action="zoom" data-src="${esc(b.photoUrl)}" alt=""></div>` : ""}
+    <div class="card">
+      <dl class="kv" style="margin:0"><dt>Location</dt><dd>${esc(b.loc || "—")}</dd><dt>Items</dt><dd>${items.length}</dd></dl>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn" data-action="edit-bucket" data-id="${esc(b.id)}" type="button">✏️ Edit Bucket</button>
+        <button class="btn" data-action="delete-bucket" data-id="${esc(b.id)}" type="button">🗑 Delete Bucket</button>
+      </div>
+    </div>`;
+  list.innerHTML = items.length ? items.map(i => `
+    <div class="mat">
+      ${i.photoUrl ? `<div class="thumb"><img loading="lazy" src="${esc(i.photoUrl)}" data-action="zoom" data-src="${esc(i.photoUrl)}" alt=""></div>` : ""}
+      <div class="mi"><div class="mn">${esc(i.name)}</div></div>
+      <div class="mq"><b>${fmt(i.qty)}</b><small>qty</small></div>
+      <div class="rowbtns">
+        <button class="btn small" data-action="edit-item" data-id="${esc(i.id)}" type="button">✏️</button>
+        <button class="btn small" data-action="delete-item" data-id="${esc(i.id)}" type="button">🗑</button>
+      </div>
+    </div>`).join("") : '<div class="empty">No items yet. Tap <b>Add Item</b> to add one.</div>';
+}
+function resetBucketSlot(name){
+  if(slots[name].preview) URL.revokeObjectURL(slots[name].preview);
+  slots[name] = blankSlot(); renderSlot(name);
+}
+function openBucket(id){
+  if(!buckets.some(b => b.id === id)) return;
+  currentBucketId = id; showPage("bucket-detail");
+}
+function startAddBucket(){
+  editingBucketId = null;
+  $("bucketFormTitle").textContent = "Add Bucket";
+  $("b-name").value = ""; $("b-loc").value = "";
+  resetBucketSlot("bucket");
+  showPage("bucket-form");
+}
+function startEditBucket(id){
+  const b = buckets.find(x => x.id === id); if(!b) return;
+  editingBucketId = id; currentBucketId = id;
+  $("bucketFormTitle").textContent = "Edit Bucket";
+  $("b-name").value = b.name || ""; $("b-loc").value = b.loc || "";
+  resetBucketSlot("bucket");
+  slots.bucket.oldUrl = b.photoUrl || ""; slots.bucket.oldPath = b.photoPath || "";
+  renderSlot("bucket");
+  showPage("bucket-form");
+}
+function startAddItem(){
+  if(!currentBucketId) return;
+  editingItemId = null;
+  $("itemFormTitle").textContent = "Add Item";
+  $("i-name").value = ""; $("i-qty").value = "0";
+  resetBucketSlot("bitem");
+  showPage("item-form");
+}
+function startEditItem(id){
+  const i = bucketItems.find(x => x.id === id); if(!i) return;
+  editingItemId = id; currentBucketId = i.bucketId;
+  $("itemFormTitle").textContent = "Edit Item";
+  $("i-name").value = i.name || ""; $("i-qty").value = i.qty == null ? 0 : i.qty;
+  resetBucketSlot("bitem");
+  slots.bitem.oldUrl = i.photoUrl || ""; slots.bitem.oldPath = i.photoPath || "";
+  renderSlot("bitem");
+  showPage("item-form");
+}
+async function applyBucketPhoto(slotName, data){
+  const s = slots[slotName];
+  if(s.blob){
+    data.photoUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(s.blob); });
+    data.photoPath = "";
+  }else if(s.remove){
+    data.photoUrl = ""; data.photoPath = "";
+  }
+}
+async function saveBucket(){
+  if(saving) return;
+  const name = $("b-name").value.trim();
+  if(!name){ toast("Enter the bucket name"); return; }
+  const id = editingBucketId || uid(), btn = $("saveBucket");
+  const data = { name, loc: $("b-loc").value.trim(), updatedAt: Date.now() };
+  saving = true; btn.disabled = true; btn.textContent = "Saving…";
+  try{
+    await applyBucketPhoto("bucket", data);
+    if(editingBucketId) await C.F.setDoc(bDoc(id), data, { merge: true });
+    else await C.F.setDoc(bDoc(id), Object.assign({ photoUrl: "", photoPath: "", createdAt: Date.now() }, data));
+    toast(editingBucketId ? "Updated" : "Bucket added");
+    currentBucketId = id; editingBucketId = null;
+    bucketQuery = ""; $("bucketSearch").value = "";
+    showPage("bucket-detail", "return");
+  }catch(e){ console.error(e); toast("Save failed. Please try again."); }
+  saving = false; btn.disabled = false; btn.textContent = "Save";
+}
+async function saveItem(){
+  if(saving) return;
+  const name = $("i-name").value.trim();
+  if(!name){ toast("Enter the item name"); return; }
+  if(!currentBucketId){ toast("Open a bucket first"); return; }
+  const id = editingItemId || uid(), btn = $("saveItem");
+  const data = { bucketId: currentBucketId, name, qty: num($("i-qty").value), updatedAt: Date.now() };
+  saving = true; btn.disabled = true; btn.textContent = "Saving…";
+  try{
+    await applyBucketPhoto("bitem", data);
+    if(editingItemId) await C.F.setDoc(biDoc(id), data, { merge: true });
+    else await C.F.setDoc(biDoc(id), Object.assign({ photoUrl: "", photoPath: "", createdAt: Date.now() }, data));
+    toast(editingItemId ? "Updated" : "Item added");
+    editingItemId = null;
+    showPage("bucket-detail", "return");
+  }catch(e){ console.error(e); toast("Save failed. Please try again."); }
+  saving = false; btn.disabled = false; btn.textContent = "Save";
+}
+function deleteBucket(id){
+  const b = buckets.find(x => x.id === id); if(!b) return;
+  const items = itemsOf(id);
+  ask("Delete bucket?", `"${b.name}" and its ${items.length} item${items.length === 1 ? "" : "s"} and photos will be deleted.`, () => {
+    const batch = C.F.writeBatch(C.db);
+    items.forEach(i => batch.delete(biDoc(i.id)));
+    batch.delete(bDoc(id));
+    batch.commit().catch(syncErr);
+    if(currentBucketId === id) currentBucketId = null;
+    toast("Deleted");
+    if(currentPage === "bucket-detail") showPage("buckets", "return");
+    else renderBuckets();
+  });
+}
+function deleteItem(id){
+  const i = bucketItems.find(x => x.id === id); if(!i) return;
+  ask("Delete item?", `"${i.name}" and its photo will be deleted.`, () => {
+    C.F.deleteDoc(biDoc(id)).catch(syncErr);
+    toast("Deleted");
+  });
+}
 
 /* ---------- Detail sheet ---------- */
 function openSheet(html){ $("sheetBody").innerHTML = html; $("sheetOverlay").classList.add("show"); navSync("push"); }
@@ -688,6 +1081,11 @@ async function openCamera(slot){
 function renderSlot(name){
   const s = slots[name], box = $("prev-" + name);
   const src = s.preview || (!s.remove && s.oldUrl) || "";
+  if(name === "bucket" || name === "bitem"){
+    box.style.display = src ? "" : "none";
+    box.innerHTML = src ? `<img src="${esc(src)}" alt="">` : "";
+    return;
+  }
   box.innerHTML = src ? `<img src="${esc(src)}" alt="">` : "No photo";
 }
 async function pickPhoto(name, file){
@@ -832,7 +1230,14 @@ document.addEventListener("click", e => {
   if(sg){ setMoveType(sg.getAttribute("data-type")); return; }
   const el = e.target.closest("[data-action]"); if(!el) return;
   const a = el.getAttribute("data-action"), id = el.getAttribute("data-id"), slot = el.getAttribute("data-slot");
-  if(a === "view") openDetail(id);
+  if(a === "open-bucket") openBucket(id);
+  else if(a === "add-bucket") startAddBucket();
+  else if(a === "edit-bucket") startEditBucket(id);
+  else if(a === "delete-bucket") deleteBucket(id);
+  else if(a === "add-item") startAddItem();
+  else if(a === "edit-item") startEditItem(id);
+  else if(a === "delete-item") deleteItem(id);
+  else if(a === "view") openDetail(id);
   else if(a === "qin") gotoMove(id, "in");
   else if(a === "qout") gotoMove(id, "out");
   else if(a === "edit") startEdit(id);
@@ -847,13 +1252,21 @@ document.addEventListener("click", e => {
   else if(a === "dl-mat") download("materials.csv", csv(matRows(materials)), "text/csv");
   else if(a === "dl-his") download("history.csv", csv([["Date","Type","Material","Qty","Unit","Note","By"]].concat(
     moves.map(h => [new Date(h.ts).toLocaleString("en-IN"), h.type, h.name, h.qty, h.unit, h.note, h.by]))), "text/csv");
-  else if(a === "dl-bak"){ download("raw-material-backup.json", JSON.stringify({ materials, history: moves }, null, 2), "application/json"); toast("Backup downloaded"); }
+  else if(a === "dl-bak"){ download("raw-material-backup.json", JSON.stringify({ materials, history: moves, buckets, bucketItems }, null, 2), "application/json"); toast("Backup downloaded"); }
 });
 $("sheetOverlay").addEventListener("click", e => { if(e.target.id === "sheetOverlay") closeSheet(); });
 $("lightbox").addEventListener("click", () => { $("lightbox").classList.remove("show"); navSync("return"); });
 $("confirmNo").addEventListener("click", () => { $("confirmOverlay").classList.remove("show"); confirmCb = null; navSync("return"); });
 $("confirmYes").addEventListener("click", () => { $("confirmOverlay").classList.remove("show"); const cb = confirmCb; confirmCb = null; if(cb) cb(); navSync("return"); });
 $("searchBox").addEventListener("input", e => { query = e.target.value; renderStock(); });
+$("bucketSearch").addEventListener("input", e => { bucketQuery = e.target.value; renderBuckets(); });
+$("saveBucket").addEventListener("click", saveBucket);
+$("cancelBucket").addEventListener("click", () => {
+  const wasEditing = !!editingBucketId; editingBucketId = null;
+  showPage(wasEditing && currentBucketId ? "bucket-detail" : "buckets", "return");
+});
+$("saveItem").addEventListener("click", saveItem);
+$("cancelItem").addEventListener("click", () => { editingItemId = null; showPage("bucket-detail", "return"); });
 $("histSearch").addEventListener("input", e => { histQuery = e.target.value; renderHistory(); });
 $("m-material").addEventListener("change", updateCur);
 $("saveMat").addEventListener("click", saveMaterial);
@@ -862,7 +1275,7 @@ $("saveMove").addEventListener("click", saveMove);
 $("loginGo").addEventListener("click", doLogin);
 $("loginReset").addEventListener("click", doReset);
 ["loginEmail","loginPass"].forEach(i => $(i).addEventListener("keydown", e => { if(e.key === "Enter") doLogin(); }));
-["photo","loc"].forEach(n => ["cam","gal"].forEach(k => $(k + "-" + n).addEventListener("change", e => {
+["photo","loc","bucket","bitem"].forEach(n => ["cam","gal"].forEach(k => $(k + "-" + n).addEventListener("change", e => {
   pickPhoto(n, e.target.files[0]); e.target.value = "";
 })));
 
@@ -871,7 +1284,7 @@ buildNav(); showPage("stock"); renderAll();
 initCloud().then(() => {
   C.AU.onAuthStateChanged(C.auth, u => {
     unsubs.forEach(f => f()); unsubs = [];
-    U = u; materials = []; moves = [];
+    U = u; materials = []; moves = []; buckets = []; bucketItems = []; currentBucketId = null; editingBucketId = null; editingItemId = null;
     if(u){ startSync(); }
     $("loginOverlay").classList.toggle("show", !u);
     navSync("return");
