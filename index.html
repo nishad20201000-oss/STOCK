@@ -196,7 +196,7 @@
   <!-- Buckets -->
   <section class="page" id="page-buckets">
     <h1 class="page-title">Bucket</h1>
-    <input class="search" id="bucketSearch" type="search" placeholder="🔍 Search bucket / location / item…" />
+    <input class="search" id="bucketSearch" type="search" placeholder="🔍 Search bucket / location / item / category…" />
     <button class="btn primary" data-action="add-bucket" type="button" style="width:100%;margin-bottom:12px">＋ Add Bucket</button>
     <div id="bucketList"></div>
   </section>
@@ -238,6 +238,7 @@
     <h1 class="page-title" id="itemFormTitle">Add Item</h1>
     <div class="card">
       <label class="field">Item name<input id="i-name" type="text" autocomplete="off" /></label>
+      <label class="field">Category<input id="i-category" type="text" list="catList" autocomplete="off" placeholder="Type category name" /></label>
       <label class="field">Quantity<input id="i-qty" type="number" inputmode="decimal" min="0" step="any" value="0" /></label>
       <div class="photos" style="grid-template-columns:1fr;max-width:340px">
         <div class="pslot" data-slot="bitem">
@@ -540,7 +541,7 @@ let navStack = [], navGuard = false, navSuppress = false, navRestoring = false;
 
 let navPending = null, navQueued = false, navCloseCamera = null;
 
-const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note","b-name","b-loc","i-name","i-qty","bm-qty","bm-date","bm-person"];
+const NAV_FIELDS = ["f-name","f-category","f-unit","f-qty","f-min","f-loc","f-notes","m-material","m-qty","m-note","b-name","b-loc","i-name","i-category","i-qty","bm-qty","bm-date","bm-person"];
 
 function navSnapshot(){
 
@@ -820,7 +821,7 @@ function showPage(p, navMode){
 function renderAll(){ renderStock(); renderBuckets(); renderBucketDetail(); renderBucketMoveHead(); renderBucketHistory(); renderMoveSelect(); renderHistory(); renderMore(); }
 function categoryList(){
   const seen = new Map();
-  materials.forEach(m => { const c = String(m.category || "").trim(); if(c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
+  materials.concat(bucketItems).forEach(m => { const c = String(m.category || "").trim(); if(c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 function bucketItemStatus(i){ return num(i.qty) <= 0 ? "out" : "ok"; }
@@ -844,10 +845,11 @@ function renderStock(){
     if(catFilter !== "all" && String(m.category || "").trim().toLowerCase() !== catFilter) return false;
     return !q || (String(m.name) + " " + String(m.category || "") + " " + String(m.loc || "")).toLowerCase().includes(q);
   }).map(m => ({ kind: "mat", name: m.name, m }));
-  const bItemList = (catFilter !== "all" || filter === "low") ? [] : bucketItems.filter(i => {
+  const bItemList = (filter === "low") ? [] : bucketItems.filter(i => {
     if(filter === "out" && bucketItemStatus(i) !== "out") return false;
+    if(catFilter !== "all" && String(i.category || "").trim().toLowerCase() !== catFilter) return false;
     const b = buckets.find(x => x.id === i.bucketId);
-    return !q || (String(i.name) + " " + String(b ? b.name : "") + " " + String(b ? (b.loc || "") : "")).toLowerCase().includes(q);
+    return !q || (String(i.name) + " " + String(i.category || "") + " " + String(b ? b.name : "") + " " + String(b ? (b.loc || "") : "")).toLowerCase().includes(q);
   }).map(i => ({ kind: "bitem", name: i.name, i }));
   const list = matList.concat(bItemList).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if(!list.length){
@@ -860,7 +862,7 @@ function renderStock(){
       const badge = bucketItemStatus(i) === "out" ? '<span class="badge b-out">Out</span>' : "";
       return `<div class="mat" data-action="open-bucket" data-id="${esc(i.bucketId)}">
         <div class="thumb">${i.photoUrl ? `<img loading="lazy" src="${esc(i.photoUrl)}" alt="">` : "🪣"}</div>
-        <div class="mi"><div class="mn">${esc(i.name)}</div><div class="ml">🪣 ${esc(b ? b.name : "Bucket")}${b && b.loc ? " · 📍 " + esc(b.loc) : ""}</div>${badge}</div>
+        <div class="mi"><div class="mn">${esc(i.name)}</div><div class="ml">${i.category ? "🏷 " + esc(i.category) + " · " : ""}🪣 ${esc(b ? b.name : "Bucket")}${b && b.loc ? " · 📍 " + esc(b.loc) : ""}</div>${badge}</div>
         <div class="mq"><b>${fmt(i.qty)}</b><small>qty</small></div>
         <div class="mb"><button class="qb in" data-action="bqin" data-id="${esc(i.id)}">＋</button><button class="qb out" data-action="bqout" data-id="${esc(i.id)}">－</button></div>
       </div>`;
@@ -909,7 +911,7 @@ function renderBuckets(){
   const list = buckets.filter(b => {
     if(!q) return true;
     if((String(b.name) + " " + String(b.loc || "")).toLowerCase().includes(q)) return true;
-    return itemsOf(b.id).some(i => String(i.name).toLowerCase().includes(q));
+    return itemsOf(b.id).some(i => (String(i.name) + " " + String(i.category || "")).toLowerCase().includes(q));
   });
   if(!list.length){
     box.innerHTML = '<div class="empty">' + (buckets.length ? "Nothing found" : "No buckets yet. Tap <b>Add Bucket</b> to add one.") + "</div>";
@@ -917,7 +919,7 @@ function renderBuckets(){
   }
   box.innerHTML = list.map(b => {
     const items = itemsOf(b.id);
-    const matched = q ? items.filter(i => String(i.name).toLowerCase().includes(q)) : [];
+    const matched = q ? items.filter(i => (String(i.name) + " " + String(i.category || "")).toLowerCase().includes(q)) : [];
     return `<div class="mat" data-action="open-bucket" data-id="${esc(b.id)}">
       ${b.photoUrl ? `<div class="thumb"><img loading="lazy" src="${esc(b.photoUrl)}" alt=""></div>` : ""}
       <div class="mi"><div class="mn">🪣 ${esc(b.name)}</div>
@@ -949,7 +951,7 @@ function renderBucketDetail(){
   list.innerHTML = items.length ? items.map(i => `
     <div class="mat">
       ${i.photoUrl ? `<div class="thumb"><img loading="lazy" src="${esc(i.photoUrl)}" data-action="zoom" data-src="${esc(i.photoUrl)}" alt=""></div>` : ""}
-      <div class="mi" data-action="item-history" data-id="${esc(i.id)}"><div class="mn">${esc(i.name)}</div>
+      <div class="mi" data-action="item-history" data-id="${esc(i.id)}"><div class="mn">${esc(i.name)}</div>${i.category ? `<div class="ml">🏷 ${esc(i.category)}</div>` : ""}
         <div class="rowbtns" style="margin-top:6px;flex-wrap:wrap">
           <button class="btn small green" data-action="bqin" data-id="${esc(i.id)}" type="button">＋ Stock In</button>
           <button class="btn small danger" data-action="bqout" data-id="${esc(i.id)}" type="button">－ Stock Out</button>
@@ -991,7 +993,8 @@ function startAddItem(){
   if(!currentBucketId) return;
   editingItemId = null;
   $("itemFormTitle").textContent = "Add Item";
-  $("i-name").value = ""; $("i-qty").value = "0";
+  $("i-name").value = ""; $("i-category").value = ""; $("i-qty").value = "0";
+  $("catList").innerHTML = categoryList().map(c => `<option value="${esc(c)}"></option>`).join("");
   resetBucketSlot("bitem");
   showPage("item-form");
 }
@@ -999,7 +1002,8 @@ function startEditItem(id){
   const i = bucketItems.find(x => x.id === id); if(!i) return;
   editingItemId = id; currentBucketId = i.bucketId;
   $("itemFormTitle").textContent = "Edit Item";
-  $("i-name").value = i.name || ""; $("i-qty").value = i.qty == null ? 0 : i.qty;
+  $("i-name").value = i.name || ""; $("i-category").value = i.category || ""; $("i-qty").value = i.qty == null ? 0 : i.qty;
+  $("catList").innerHTML = categoryList().map(c => `<option value="${esc(c)}"></option>`).join("");
   resetBucketSlot("bitem");
   slots.bitem.oldUrl = i.photoUrl || ""; slots.bitem.oldPath = i.photoPath || "";
   renderSlot("bitem");
@@ -1038,7 +1042,7 @@ async function saveItem(){
   if(!name){ toast("Enter the item name"); return; }
   if(!currentBucketId){ toast("Open a bucket first"); return; }
   const id = editingItemId || uid(), btn = $("saveItem");
-  const data = { bucketId: currentBucketId, name, qty: num($("i-qty").value), updatedAt: Date.now() };
+  const data = { bucketId: currentBucketId, name, category: $("i-category").value.trim(), qty: num($("i-qty").value), updatedAt: Date.now() };
   saving = true; btn.disabled = true; btn.textContent = "Saving…";
   try{
     await applyBucketPhoto("bitem", data);
@@ -1334,7 +1338,7 @@ function matRows(list, bItems){
   return [["Name","Category","Unit","Qty","Low level","Status","Location","Notes"]].concat(
     list.map(m => [m.name, m.category || "", m.unit, m.qty, m.min, status(m), m.loc, m.notes]),
     (bItems || []).map(i => { const b = buckets.find(x => x.id === i.bucketId);
-      return [i.name, "🪣 " + (b ? b.name : "Bucket"), "", i.qty, 0, bucketItemStatus(i), b ? (b.loc || "") : "", "Bucket item"]; }));
+      return [i.name, i.category || "", "", i.qty, 0, bucketItemStatus(i), b ? (b.loc || "") : "", "Bucket item: 🪣 " + (b ? b.name : "Bucket")]; }));
 }
 
 /* ---------- Dialogs ---------- */
