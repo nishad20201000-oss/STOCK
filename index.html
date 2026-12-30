@@ -110,7 +110,7 @@
   .qb{width:40px;height:34px;border-radius:9px;border:0;font-weight:800;font-size:17px;color:#fff}
   .qb.in{background:var(--green)} .qb.out{background:var(--red)}
   .badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-top:3px}
-  .b-ok{background:var(--green-bg);color:var(--green)} .b-low{background:var(--amber-bg);color:var(--amber)} .b-out{background:var(--red-bg);color:var(--red)}
+  .b-ok{background:var(--green-bg);color:var(--green)} .b-low{background:var(--amber-bg);color:var(--amber)} .b-out{background:var(--red-bg);color:var(--red)} .b-rev{background:var(--amber-bg);color:var(--amber)}
   .empty{text-align:center;color:var(--muted);padding:34px 10px}
 
   .photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
@@ -888,10 +888,40 @@ function updateCur(){
   const m = materials.find(x => x.id === $("m-material").value);
   $("m-cur").textContent = m ? "Current: " + fmt(m.qty) + " " + (m.unit || "") + (m.loc ? " · 📍 " + m.loc : "") : "";
 }
+function revTarget(h){
+  return h.itemId ? bucketItems.find(x => x.id === h.itemId)
+                   : (h.materialId ? materials.find(x => x.id === h.materialId) : null);
+}
+function revHtml(h){
+  if(h.type !== "out") return "";
+  if(h.reversed) return '<span class="badge b-rev">Reversed</span>';
+  if(!revTarget(h)) return '<span class="badge b-rev">Cannot reverse</span>';
+  return `<button class="btn small" data-action="reverse-out" data-id="${esc(h.id)}" data-kind="${h.itemId ? "bucket" : "material"}" type="button">↩ Reverse</button>`;
+}
+function reverseStockOut(id, kind){
+  const list = kind === "bucket" ? bucketMoves : moves;
+  const h = list.find(x => x.id === id);
+  if(!h || h.type !== "out") return;
+  if(h.reversed){ toast("Already reversed"); return; }
+  if(!revTarget(h)){ toast("Cannot reverse — item deleted"); return; }
+  ask("Reverse Stock Out?", `Return ${fmt(h.qty)}${h.unit ? " " + h.unit : ""} to "${h.name}" stock?`, () => {
+    if(h.reversed) return;
+    const t = revTarget(h);
+    if(!t){ toast("Cannot reverse — item deleted"); return; }
+    const q = num(h.qty);
+    h.reversed = true; h.reversedAt = Date.now(); t.qty = num(t.qty) + q;
+    const F = C.F, b = F.writeBatch(C.db);
+    b.update(kind === "bucket" ? biDoc(t.id) : mDoc(t.id), { qty: F.increment(q), updatedAt: Date.now() });
+    b.update(kind === "bucket" ? bmDoc(h.id) : vDoc(h.id), { reversed: true, reversedAt: h.reversedAt });
+    b.commit().catch(e => { h.reversed = false; delete h.reversedAt; t.qty = num(t.qty) - q; renderAll(); syncErr(e); });
+    toast("Reversed: +" + fmt(q) + (h.unit ? " " + h.unit : ""));
+    renderAll();
+  });
+}
 function moveRow(h){
   return `<div class="hi"><div class="hdot ${h.type}">${h.type === "in" ? "＋" : "－"}</div>
     <div class="hm"><b>${esc(h.name)}</b><small>${when(h.ts)}${h.note ? " · " + esc(h.note) : ""}</small></div>
-    <div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)} ${esc(h.unit || "")}</div></div>`;
+    <div style="text-align:right"><div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)} ${esc(h.unit || "")}</div>${revHtml(h)}</div></div>`;
 }
 function renderHistory(){
   const q = histQuery.toLowerCase();
@@ -1060,7 +1090,7 @@ function bucketMoveRow(h){
   const who = h.person ? (h.type === "in" ? "From: " : "To: ") + esc(h.person) : "";
   return `<div class="hi"><div class="hdot ${h.type}">${h.type === "in" ? "＋" : "－"}</div>
     <div class="hm"><b>${h.type === "in" ? "Stock In" : "Stock Out"}</b><small>${dateStr}${who ? " · " + who : ""}</small></div>
-    <div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)}</div></div>`;
+    <div style="text-align:right"><div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)}</div>${revHtml(h)}</div></div>`;
 }
 function renderBucketMoveHead(){
   const i = bucketItems.find(x => x.id === currentItemId);
@@ -1372,6 +1402,7 @@ document.addEventListener("click", e => {
   else if(a === "bqin") startBucketMove(id, "in");
   else if(a === "bqout") startBucketMove(id, "out");
   else if(a === "item-history") openItemHistory(id);
+  else if(a === "reverse-out") reverseStockOut(id, el.getAttribute("data-kind"));
   else if(a === "view") openDetail(id);
   else if(a === "qin") gotoMove(id, "in");
   else if(a === "qout") gotoMove(id, "out");
@@ -1385,8 +1416,8 @@ document.addEventListener("click", e => {
   else if(a === "signout") ask("Sign out?", "You will need to Sign in again on this device.", () => C.AU.signOut(C.auth));
   else if(a === "dl-low") download("low-out-stock.csv", csv(matRows(materials.filter(m => status(m) !== "ok"), bucketItems.filter(i => bucketItemStatus(i) !== "ok"))), "text/csv");
   else if(a === "dl-mat") download("materials.csv", csv(matRows(materials, bucketItems)), "text/csv");
-  else if(a === "dl-his") download("history.csv", csv([["Date","Type","Material","Qty","Unit","Note","By"]].concat(
-    moves.concat(bucketMoves).sort((a, b) => num(b.ts) - num(a.ts)).map(h => [new Date(h.ts).toLocaleString("en-IN"), h.type, h.bucketName ? h.name + " (🪣 " + h.bucketName + ")" : h.name, h.qty, h.unit || "", h.note, h.by]))), "text/csv");
+  else if(a === "dl-his") download("history.csv", csv([["Date","Type","Material","Qty","Unit","Note","By","Reversed","Reversed At"]].concat(
+    moves.concat(bucketMoves).sort((a, b) => num(b.ts) - num(a.ts)).map(h => [new Date(h.ts).toLocaleString("en-IN"), h.type, h.bucketName ? h.name + " (🪣 " + h.bucketName + ")" : h.name, h.qty, h.unit || "", h.note, h.by, h.reversed ? "Yes" : "", h.reversedAt ? new Date(h.reversedAt).toLocaleString("en-IN") : ""]))), "text/csv");
   else if(a === "dl-bak"){ download("raw-material-backup.json", JSON.stringify({ materials, history: moves, buckets, bucketItems, bucketMovements: bucketMoves }, null, 2), "application/json"); toast("Backup downloaded"); }
 });
 $("sheetOverlay").addEventListener("click", e => { if(e.target.id === "sheetOverlay") closeSheet(); });
