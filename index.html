@@ -89,7 +89,7 @@
     border-radius:10px;background:var(--surface);font-size:16px;min-height:46px}
   .field textarea{min-height:70px;resize:vertical}
   .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 
   .search{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:16px;margin-bottom:10px}
   .chips{display:flex;gap:8px;margin-bottom:12px;overflow-x:auto}
@@ -113,14 +113,14 @@
   .b-ok{background:var(--green-bg);color:var(--green)} .b-low{background:var(--amber-bg);color:var(--amber)} .b-out{background:var(--red-bg);color:var(--red)} .b-rev{background:var(--amber-bg);color:var(--amber)}
   .empty{text-align:center;color:var(--muted);padding:34px 10px}
 
-  .photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  .photos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
   .pslot{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface2)}
   .pslot .pl{font-weight:700;font-size:14px;margin-bottom:8px}
   .pprev{aspect-ratio:4/3;background:var(--surface);border-radius:9px;display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:13px;margin-bottom:8px}
   .pprev img{width:100%;height:100%;object-fit:cover}
   .pslot .btn{width:100%;margin-bottom:6px;min-height:40px;padding:6px 8px;font-size:14px}
 
-  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:14px}
   .seg button{border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:14px;font-weight:800;font-size:16px}
   .seg button.on.in{background:var(--green);border-color:var(--green);color:#fff}
   .seg button.on.out{background:var(--red);border-color:var(--red);color:#fff}
@@ -133,21 +133,27 @@
   .hm small{color:var(--muted)}
   .hq{font-weight:800;white-space:nowrap}
 
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:none;align-items:flex-end;justify-content:center}
-  .overlay.show{display:flex}
-  @media (min-width:700px){ .overlay{align-items:center} }
-  .sheet{background:var(--surface);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px;
-    padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
-  @media (min-width:700px){ .sheet{border-radius:18px} }
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:none;align-items:flex-end;justify-content:center;
+    padding:12px;visibility:hidden}
+  .overlay.show{display:flex;visibility:visible}
+  #sheetOverlay{z-index:70}
+  @media (min-width:700px){ .overlay{align-items:center;padding:24px} }
+  .sheet{background:var(--surface);color:var(--ink);width:100%;min-width:0;max-width:560px;max-height:92vh;max-height:92dvh;
+    overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;visibility:visible;
+    border-radius:18px 18px 0 0;padding:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  .sheet img{max-width:100%}
+  @media (min-width:700px){ .sheet{border-radius:18px;width:min(560px,100%)} }
+  .detail-fallback{text-align:center;padding:18px 6px}
+  .detail-fallback p{color:var(--muted)}
   .sheet h2{font-size:20px;margin-bottom:6px}
   .sub{color:var(--muted);margin:0 0 14px}
   .form-error{display:none;background:var(--red-bg);color:var(--red);padding:10px 12px;border-radius:10px;font-weight:650;margin-bottom:12px}
   .form-error.show{display:block}
-  .dphotos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+  .dphotos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
   .dphotos div{background:var(--surface2);border-radius:10px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;color:var(--muted);font-size:13px;position:relative}
   .dphotos img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
   .dphotos span{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;padding:2px 8px;border-radius:99px}
-  .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:10px 0;font-size:15px}
+  .kv{display:grid;grid-template-columns:minmax(80px,110px) minmax(0,1fr);gap:4px 10px;margin:10px 0;font-size:15px}
   .kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600;word-break:break-word}
   #lightbox{z-index:80;align-items:center;background:rgba(0,0,0,.9)}
   #lightbox img{max-width:96vw;max-height:92vh;border-radius:8px}
@@ -183,7 +189,7 @@
       <div class="stat s-low"><div class="num" id="st-low">0</div><div class="lbl">Low stock</div></div>
       <div class="stat s-out"><div class="num" id="st-out">0</div><div class="lbl">Out of stock</div></div>
     </div>
-    <input class="search" id="searchBox" type="search" placeholder="🔍 Search name / category / location…" />
+    <input class="search" id="searchBox" name="raw-stock-search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly placeholder="🔍 Search name / category / location…" />
     <div class="chips" id="filterChips">
       <button class="chip on" data-filter="all">All</button>
       <button class="chip" data-filter="low">Low</button>
@@ -196,7 +202,7 @@
   <!-- Buckets -->
   <section class="page" id="page-buckets">
     <h1 class="page-title">Bucket</h1>
-    <input class="search" id="bucketSearch" type="search" placeholder="🔍 Search bucket / location / item / category…" />
+    <input class="search" id="bucketSearch" name="raw-bucket-search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly placeholder="🔍 Search bucket / location / item / category…" />
     <button class="btn primary" data-action="add-bucket" type="button" style="width:100%;margin-bottom:12px">＋ Add Bucket</button>
     <div id="bucketList"></div>
   </section>
@@ -344,7 +350,7 @@
   <!-- History -->
   <section class="page" id="page-history">
     <h1 class="page-title">History</h1>
-    <input class="search" id="histSearch" type="search" placeholder="🔍 Search…" />
+    <input class="search" id="histSearch" name="raw-history-search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly placeholder="🔍 Search…" />
     <div class="chips" id="histChips">
       <button class="chip on" data-hf="all">All</button>
       <button class="chip" data-hf="in">In</button>
@@ -437,7 +443,61 @@ function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&
 function num(v){ const n = parseFloat(v); return isNaN(n) ? 0 : n; }
 function fmt(n){ return (Math.round(num(n) * 100) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-function when(ts){ return new Date(ts).toLocaleString("en-IN", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" }); }
+function txt(v){ return (v == null || typeof v === "object") ? "" : String(v); }
+function safePhoto(url){
+  const u = txt(url).trim();
+  return (/^data:image\//i.test(u) || /^https?:\/\//i.test(u) || /^blob:/i.test(u)) ? u : "";
+}
+function tsMs(ts){
+  if(ts && typeof ts === "object"){
+    if(typeof ts.toMillis === "function"){ try{ return ts.toMillis(); }catch(e){ return NaN; } }
+    if(ts.seconds != null) return num(ts.seconds) * 1000;
+    return NaN;
+  }
+  const n = Number(ts);
+  if(isFinite(n) && n > 0) return n;
+  const d = Date.parse(txt(ts));
+  return isNaN(d) ? NaN : d;
+}
+function when(ts){
+  const ms = tsMs(ts);
+  if(!isFinite(ms)) return "—";
+  const d = new Date(ms);
+  return isNaN(d.getTime()) ? "—" : d.toLocaleString("en-IN", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+}
+function safeMove(h){
+  const o = (h && typeof h === "object") ? h : {};
+  return Object.assign({}, o, { type: o.type === "in" ? "in" : "out", qty: num(o.qty),
+    name: txt(o.name) || "Item", note: txt(o.note), unit: txt(o.unit), person: txt(o.person),
+    reversed: !!o.reversed });
+}
+function looksLikeEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(txt(v).trim()); }
+function clearEmailAutofill(id, setter){
+  const el = $(id); if(!el) return false;
+  const v = txt(el.value).trim();
+  const mine = (U && U.email) ? String(U.email).toLowerCase() : "";
+  /* Browser autofill can drop the signed-in email into a search box,
+     filtering the whole list to "Nothing found". Clear email-shaped
+     values that the user did not type (or that equal the login email). */
+  if(looksLikeEmail(v) && (v.toLowerCase() === mine || !el.dataset || el.dataset.userTyped !== "1")){
+    el.value = ""; setter(""); return true;
+  }
+  return false;
+}
+function bindSearch(id, setter, render){
+  const el = $(id); if(!el) return;
+  ["focus","click"].forEach(ev => el.addEventListener(ev, () => { el.removeAttribute("readonly"); if(clearEmailAutofill(id, setter)) render(); }));
+  ["keydown","beforeinput","paste"].forEach(ev => el.addEventListener(ev, () => { el.dataset.userTyped = "1"; }));
+  el.addEventListener("input", e => {
+    if(clearEmailAutofill(id, setter)){ render(); return; }
+    setter(e.target.value); render();
+  });
+  el.addEventListener("change", () => { if(clearEmailAutofill(id, setter)) render(); });
+  el.addEventListener("blur", () => {
+    if(clearEmailAutofill(id, setter)) render();
+    if(!el.value){ el.dataset.userTyped = ""; el.setAttribute("readonly", ""); }
+  });
+}
 function toast(msg){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 3000);
@@ -826,6 +886,7 @@ function categoryList(){
 }
 function bucketItemStatus(i){ return num(i.qty) <= 0 ? "out" : "ok"; }
 function renderStock(){
+  clearEmailAutofill("searchBox", v => { query = v; });
   let ok = 0, low = 0, out = 0;
   materials.forEach(m => { const s = status(m); if(s === "ok") ok++; else if(s === "low") low++; else out++; });
   bucketItems.forEach(i => { if(bucketItemStatus(i) === "out") out++; else ok++; });
@@ -872,7 +933,7 @@ function renderStock(){
     return `<div class="mat" data-action="view" data-id="${esc(m.id)}">
       <div class="thumb">${m.photoUrl ? `<img loading="lazy" src="${esc(m.photoUrl)}" alt="">` : "🧱"}</div>
       <div class="mi"><div class="mn">${esc(m.name)}</div><div class="ml">${[m.category ? "🏷 " + esc(m.category) : "", m.loc ? "📍 " + esc(m.loc) : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div>${badge}</div>
-      <div class="mq"><b>${fmt(m.qty)}</b><small>${esc(m.unit || "")}</small></div>
+      <div class="mq"><b>${fmt(m.qty)}</b><small>${esc(txt(m.unit))}</small></div>
       <div class="mb"><button class="qb in" data-action="qin" data-id="${esc(m.id)}">＋</button><button class="qb out" data-action="qout" data-id="${esc(m.id)}">－</button></div>
     </div>`;
   }).join("");
@@ -892,8 +953,9 @@ function revTarget(h){
   return h.itemId ? bucketItems.find(x => x.id === h.itemId)
                    : (h.materialId ? materials.find(x => x.id === h.materialId) : null);
 }
-function revHtml(h){
-  if(h.type !== "out") return "";
+function revHtml(raw){
+  const h = safeMove(raw);
+  if(h.type !== "out" || !txt(raw && raw.id)) return h.reversed ? '<span class="badge b-rev">Reversed</span>' : "";
   if(h.reversed) return '<span class="badge b-rev">Reversed</span>';
   if(!revTarget(h)) return '<span class="badge b-rev">Cannot reverse</span>';
   return `<button class="btn small" data-action="reverse-out" data-id="${esc(h.id)}" data-kind="${h.itemId ? "bucket" : "material"}" type="button">↩ Reverse</button>`;
@@ -918,16 +980,20 @@ function reverseStockOut(id, kind){
     renderAll();
   });
 }
-function moveRow(h){
+function moveRow(raw){
+  const h = safeMove(raw);
   return `<div class="hi"><div class="hdot ${h.type}">${h.type === "in" ? "＋" : "－"}</div>
     <div class="hm"><b>${esc(h.name)}</b><small>${when(h.ts)}${h.note ? " · " + esc(h.note) : ""}</small></div>
-    <div style="text-align:right"><div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)} ${esc(h.unit || "")}</div>${revHtml(h)}</div></div>`;
+    <div style="text-align:right"><div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)} ${esc(h.unit)}</div>${revHtml(raw)}</div></div>`;
 }
 function renderHistory(){
+  clearEmailAutofill("histSearch", v => { histQuery = v; });
   const q = histQuery.toLowerCase();
-  const all = moves.concat(bucketMoves).sort((a, b) => (num(b.ts) - num(a.ts)) || (num(b.createdAt) - num(a.createdAt)));
+  const all = (Array.isArray(moves) ? moves : []).concat(Array.isArray(bucketMoves) ? bucketMoves : [])
+    .filter(h => h && typeof h === "object")
+    .sort((a, b) => ((tsMs(b.ts) || 0) - (tsMs(a.ts) || 0)) || (num(b.createdAt) - num(a.createdAt)));
   const list = all.filter(h => (histFilter === "all" || h.type === histFilter) &&
-    (!q || (String(h.name) + " " + String(h.note || "") + " " + String(h.bucketName || "") + " " + String(h.person || "")).toLowerCase().includes(q)));
+    (!q || (txt(h.name) + " " + txt(h.note) + " " + txt(h.bucketName) + " " + txt(h.person)).toLowerCase().includes(q)));
   $("histList").innerHTML = list.length ? list.slice(0, 300).map(moveRow).join("") : '<div class="empty">No history</div>';
 }
 function renderMore(){ $("acctLine").textContent = U ? "☁ Syncing live · " + U.email : ""; }
@@ -936,6 +1002,7 @@ function renderMore(){ $("acctLine").textContent = U ? "☁ Syncing live · " + 
 /* ---------- Buckets ---------- */
 function itemsOf(bucketId){ return bucketItems.filter(i => i.bucketId === bucketId); }
 function renderBuckets(){
+  clearEmailAutofill("bucketSearch", v => { bucketQuery = v; });
   const box = $("bucketList"); if(!box) return;
   const q = bucketQuery.trim().toLowerCase();
   const list = buckets.filter(b => {
@@ -962,7 +1029,7 @@ function renderBuckets(){
     </div>`;
   }).join("");
 }
-function renderBucketDetail(){
+function renderBucketDetailInner(){
   const box = $("bucketDetail"), list = $("bucketItemList");
   if(!box || !list) return;
   const b = buckets.find(x => x.id === currentBucketId);
@@ -970,9 +1037,9 @@ function renderBucketDetail(){
   $("bucketDetailTitle").textContent = "🪣 " + b.name;
   const items = itemsOf(b.id);
   box.innerHTML = `
-    ${b.photoUrl ? `<div class="bphoto"><img src="${esc(b.photoUrl)}" data-action="zoom" data-src="${esc(b.photoUrl)}" alt=""></div>` : ""}
+    ${safePhoto(b.photoUrl) ? `<div class="bphoto"><img src="${esc(safePhoto(b.photoUrl))}" data-action="zoom" data-src="${esc(safePhoto(b.photoUrl))}" alt="" onerror="this.parentNode.style.display='none'"></div>` : ""}
     <div class="card">
-      <dl class="kv" style="margin:0"><dt>Location</dt><dd>${esc(b.loc || "—")}</dd><dt>Items</dt><dd>${items.length}</dd></dl>
+      <dl class="kv" style="margin:0"><dt>Location</dt><dd>${esc(txt(b.loc) || "—")}</dd><dt>Items</dt><dd>${items.length}</dd></dl>
       <div class="btn-row" style="margin-top:12px">
         <button class="btn" data-action="edit-bucket" data-id="${esc(b.id)}" type="button">✏️ Edit Bucket</button>
         <button class="btn" data-action="delete-bucket" data-id="${esc(b.id)}" type="button">🗑 Delete Bucket</button>
@@ -980,8 +1047,8 @@ function renderBucketDetail(){
     </div>`;
   list.innerHTML = items.length ? items.map(i => `
     <div class="mat">
-      ${i.photoUrl ? `<div class="thumb"><img loading="lazy" src="${esc(i.photoUrl)}" data-action="zoom" data-src="${esc(i.photoUrl)}" alt=""></div>` : ""}
-      <div class="mi" data-action="item-history" data-id="${esc(i.id)}"><div class="mn">${esc(i.name)}</div>${i.category ? `<div class="ml">🏷 ${esc(i.category)}</div>` : ""}
+      ${safePhoto(i.photoUrl) ? `<div class="thumb"><img loading="lazy" src="${esc(safePhoto(i.photoUrl))}" data-action="zoom" data-src="${esc(safePhoto(i.photoUrl))}" alt="" onerror="this.parentNode.style.display='none'"></div>` : ""}
+      <div class="mi" data-action="item-history" data-id="${esc(i.id)}"><div class="mn">${esc(txt(i.name) || "Item")}</div>${txt(i.category) ? `<div class="ml">🏷 ${esc(txt(i.category))}</div>` : ""}
         <div class="rowbtns" style="margin-top:6px;flex-wrap:wrap">
           <button class="btn small green" data-action="bqin" data-id="${esc(i.id)}" type="button">＋ Stock In</button>
           <button class="btn small danger" data-action="bqout" data-id="${esc(i.id)}" type="button">－ Stock Out</button>
@@ -993,6 +1060,15 @@ function renderBucketDetail(){
         <button class="btn small" data-action="delete-item" data-id="${esc(i.id)}" type="button">🗑</button>
       </div>
     </div>`).join("") : '<div class="empty">No items yet. Tap <b>Add Item</b> to add one.</div>';
+}
+function renderBucketDetail(){
+  try{ renderBucketDetailInner(); }
+  catch(e){
+    console.error(e);
+    const box = $("bucketDetail"), list = $("bucketItemList");
+    if(box) box.innerHTML = '<div class="card detail-fallback"><h2>Bucket</h2><p>Could not show this bucket. Please go back and try again.</p><button class="btn primary" data-page="buckets" type="button">Close</button></div>';
+    if(list) list.innerHTML = "";
+  }
 }
 function resetBucketSlot(name){
   if(slots[name].preview) URL.revokeObjectURL(slots[name].preview);
@@ -1085,12 +1161,14 @@ async function saveItem(){
   saving = false; btn.disabled = false; btn.textContent = "Save";
 }
 function todayStr(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-function bucketMoveRow(h){
-  const dateStr = h.date ? new Date(h.date + "T12:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : when(h.ts);
+function bucketMoveRow(raw){
+  const h = safeMove(raw);
+  const dObj = txt(h.date) ? new Date(txt(h.date) + "T12:00:00") : null;
+  const dateStr = (dObj && !isNaN(dObj.getTime())) ? dObj.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : when(h.ts);
   const who = h.person ? (h.type === "in" ? "From: " : "To: ") + esc(h.person) : "";
   return `<div class="hi"><div class="hdot ${h.type}">${h.type === "in" ? "＋" : "－"}</div>
     <div class="hm"><b>${h.type === "in" ? "Stock In" : "Stock Out"}</b><small>${dateStr}${who ? " · " + who : ""}</small></div>
-    <div style="text-align:right"><div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)}</div>${revHtml(h)}</div></div>`;
+    <div style="text-align:right"><div class="hq" style="color:var(--${h.type === "in" ? "green" : "red"})">${h.type === "in" ? "+" : "−"}${fmt(h.qty)}</div>${revHtml(raw)}</div></div>`;
 }
 function renderBucketMoveHead(){
   const i = bucketItems.find(x => x.id === currentItemId);
@@ -1125,15 +1203,24 @@ function saveBucketMove(){
   toast((bucketMoveType === "in" ? "Stock In: +" : "Stock Out: −") + fmt(q));
   showPage("bucket-detail", "return");
 }
-function renderBucketHistory(){
+function renderBucketHistoryInner(){
   const box = $("bucketHistList"); if(!box) return;
   const i = bucketItems.find(x => x.id === currentItemId);
   if(!i){ $("bucketHistTitle").textContent = "History"; box.innerHTML = '<div class="empty">No history</div>'; return; }
   const b = buckets.find(x => x.id === i.bucketId);
   $("bucketHistTitle").textContent = "🕘 " + i.name;
-  const list = bucketMoves.filter(h => h.itemId === i.id);
+  const list = (Array.isArray(bucketMoves) ? bucketMoves : []).filter(h => h && h.itemId === i.id);
   box.innerHTML = `<div class="sub">🪣 ${esc(b ? b.name : "Bucket")} · Current: <b>${fmt(i.qty)}</b></div>` +
     (list.length ? list.map(bucketMoveRow).join("") : '<div class="empty">No Stock In / Out yet</div>');
+}
+function renderBucketHistory(){
+  try{ renderBucketHistoryInner(); }
+  catch(e){
+    console.error(e);
+    const box = $("bucketHistList");
+    if($("bucketHistTitle")) $("bucketHistTitle").textContent = "History";
+    if(box) box.innerHTML = '<div class="card detail-fallback"><h2>History</h2><p>Could not show this history. Please go back and try again.</p><button class="btn primary" data-page="buckets" type="button">Close</button></div>';
+  }
 }
 function openItemHistory(id){
   const i = bucketItems.find(x => x.id === id); if(!i) return;
@@ -1168,18 +1255,33 @@ function deleteItem(id){
 }
 
 /* ---------- Detail sheet ---------- */
-function openSheet(html){ $("sheetBody").innerHTML = html; $("sheetOverlay").classList.add("show"); navSync("push"); }
+function detailFallback(title){
+  return `<div class="detail-fallback"><h2>${esc(txt(title) || "Item")}</h2><p>Could not show this item. Please close and try again.</p><button class="btn primary" data-action="closesheet" type="button">Close</button></div>`;
+}
+function openSheet(html){
+  const body = $("sheetBody"), ov = $("sheetOverlay");
+  try{ body.innerHTML = html || detailFallback("Item"); }
+  catch(e){ console.error(e); body.innerHTML = detailFallback("Item"); }
+  ov.classList.add("show");
+  body.scrollTop = 0;
+  navSync("push");
+}
 function closeSheet(){ $("sheetOverlay").classList.remove("show"); navSync("return"); }
 function openDetail(id){
-  const m = materials.find(x => x.id === id); if(!m) return;
+  try{ openDetailInner(id); }
+  catch(e){ console.error(e); openSheet(detailFallback("Item")); }
+}
+function openDetailInner(id){
+  const m = materials.find(x => x && x.id === id);
+  if(!m){ openSheet(detailFallback("Item not found")); return; }
   const s = status(m);
-  const mv = moves.filter(h => h.materialId === id).slice(0, 8);
-  const ph = (url, lbl) => `<div>${url ? `<img src="${esc(url)}" data-action="zoom" data-src="${esc(url)}" alt="">` : "No photo"}<span>${lbl}</span></div>`;
-  openSheet(`<h2>${esc(m.name)}</h2>
+  const mv = (Array.isArray(moves) ? moves : []).filter(h => h && h.materialId === id).slice(0, 8);
+  const ph = (url, lbl) => { const u = safePhoto(url); return `<div>${u ? `<img src="${esc(u)}" data-action="zoom" data-src="${esc(u)}" alt="" onerror="this.style.display='none'">` : "No photo"}<span>${lbl}</span></div>`; };
+  openSheet(`<h2>${esc(txt(m.name) || "Item")}</h2>
     <div style="font-size:30px;font-weight:850">${fmt(m.qty)} <small style="font-size:16px;color:var(--muted)">${esc(m.unit || "")}</small>
       ${s === "out" ? '<span class="badge b-out">Out</span>' : s === "low" ? '<span class="badge b-low">Low</span>' : '<span class="badge b-ok">OK</span>'}</div>
     <div class="dphotos">${ph(m.photoUrl, "Material")}${ph(m.locPhotoUrl, "Location")}</div>
-    <dl class="kv"><dt>Category</dt><dd>${esc(m.category || "—")}</dd><dt>Location</dt><dd>${esc(m.loc || "—")}</dd><dt>Low level</dt><dd>${fmt(m.min)} ${esc(m.unit || "")}</dd><dt>Notes</dt><dd>${esc(m.notes || "—")}</dd></dl>
+    <dl class="kv"><dt>Category</dt><dd>${esc(txt(m.category) || "—")}</dd><dt>Location</dt><dd>${esc(txt(m.loc) || "—")}</dd><dt>Low level</dt><dd>${fmt(m.min)} ${esc(txt(m.unit))}</dd><dt>Notes</dt><dd>${esc(txt(m.notes) || "—")}</dd></dl>
     <div class="btn-row" style="margin-bottom:10px">
       <button class="btn green" data-action="qin" data-id="${esc(id)}">＋ Stock In</button>
       <button class="btn danger" data-action="qout" data-id="${esc(id)}">－ Stock Out</button></div>
@@ -1424,8 +1526,8 @@ $("sheetOverlay").addEventListener("click", e => { if(e.target.id === "sheetOver
 $("lightbox").addEventListener("click", () => { $("lightbox").classList.remove("show"); navSync("return"); });
 $("confirmNo").addEventListener("click", () => { $("confirmOverlay").classList.remove("show"); confirmCb = null; navSync("return"); });
 $("confirmYes").addEventListener("click", () => { $("confirmOverlay").classList.remove("show"); const cb = confirmCb; confirmCb = null; if(cb) cb(); navSync("return"); });
-$("searchBox").addEventListener("input", e => { query = e.target.value; renderStock(); });
-$("bucketSearch").addEventListener("input", e => { bucketQuery = e.target.value; renderBuckets(); });
+bindSearch("searchBox", v => { query = v; }, renderStock);
+bindSearch("bucketSearch", v => { bucketQuery = v; }, renderBuckets);
 $("saveBucket").addEventListener("click", saveBucket);
 $("cancelBucket").addEventListener("click", () => {
   const wasEditing = !!editingBucketId; editingBucketId = null;
@@ -1435,7 +1537,7 @@ $("saveItem").addEventListener("click", saveItem);
 $("cancelItem").addEventListener("click", () => { editingItemId = null; showPage("bucket-detail", "return"); });
 $("saveBucketMove").addEventListener("click", saveBucketMove);
 $("cancelBucketMove").addEventListener("click", () => showPage("bucket-detail", "return"));
-$("histSearch").addEventListener("input", e => { histQuery = e.target.value; renderHistory(); });
+bindSearch("histSearch", v => { histQuery = v; }, renderHistory);
 $("m-material").addEventListener("change", updateCur);
 $("saveMat").addEventListener("click", saveMaterial);
 $("cancelEdit").addEventListener("click", () => { resetForm(); showPage("stock", "return"); });
